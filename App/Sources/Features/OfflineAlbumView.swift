@@ -354,7 +354,7 @@ struct OfflineAlbumEditorView: View {
     private var setupForm: some View {
         Form {
             if model.offlineAlbumAuthoringPermission == .denied {
-                Section {
+                TesseraeSettingsSection {
                     Label(
                         "This pairing can view Offline Albums but cannot change them.",
                         systemImage: "lock.fill"
@@ -366,15 +366,36 @@ struct OfflineAlbumEditorView: View {
                 }
             }
 
-            Section("Album") {
-                TextField("Name", text: $draft.name)
-                    .textInputAutocapitalization(.words)
-                    .accessibilityIdentifier("offline-album-name")
-                Toggle("Enabled", isOn: $draft.enabled)
-                    .accessibilityIdentifier("offline-album-enabled")
+            TesseraeSettingsSection {
+                if !images.isEmpty {
+                    albumThumbnails
+                }
+                LabeledContent {
+                    TextField("Name", text: $draft.name)
+                        .multilineTextAlignment(.trailing)
+                        .textInputAutocapitalization(.words)
+                        .accessibilityIdentifier("offline-album-name")
+                } label: {
+                    Label("Album", systemImage: "photo")
+                        .foregroundStyle(.primary, .secondary)
+                }
+                Toggle(isOn: $draft.enabled) {
+                    TesseraeSettingsLabel(title: "Enabled", symbol: "repeat")
+                }
+                .accessibilityIdentifier("offline-album-enabled")
+                NavigationLink {
+                    OfflineAlbumPhotoOrderView(images: images, explicitOrder: $draft.order)
+                } label: {
+                    TesseraeSettingsLabel(
+                        title: "Photo Order", symbol: "square.3.layers.3d", value: images.count.formatted()
+                    )
+                }
+                .accessibilityValue(draft.order.isEmpty ? Text("Folder Order") : Text("Custom"))
+                .disabled(images.count < 2)
+                .accessibilityIdentifier("offline-album-photo-order-link")
             }
 
-            Section {
+            TesseraeSettingsSection {
                 if model.sortedDisplays.isEmpty {
                     ContentUnavailableView(
                         "No Displays",
@@ -388,11 +409,9 @@ struct OfflineAlbumEditorView: View {
                 }
             } header: {
                 Text("Displays")
-            } footer: {
-                Text("Displays without offline playback are unavailable. Review will check the selected displays before saving.")
             }
 
-            Section("Presentation") {
+            TesseraeSettingsSection {
                 Picker("Photo Layout", selection: $draft.fit) {
                     Text("Fill").tag(OfflineAlbumFitMode.fill)
                     Text("Fit").tag(OfflineAlbumFitMode.fit)
@@ -415,36 +434,19 @@ struct OfflineAlbumEditorView: View {
                     Text("Reshuffle").tag(OfflineAlbumRepeatMode.reshuffle)
                     Text("Stop").tag(OfflineAlbumRepeatMode.once)
                 }
-            }
-
-            Section {
-                LabeledContent("Photos", value: "\(images.count)")
-                NavigationLink {
-                    OfflineAlbumPhotoOrderView(
-                        images: images,
-                        explicitOrder: $draft.order
-                    )
-                } label: {
-                    LabeledContent(
-                        "Photo Order",
-                        value: draft.order.isEmpty ? "Folder Order" : "Custom"
-                    )
-                }
-                .disabled(images.count < 2)
-                .accessibilityIdentifier("offline-album-photo-order-link")
-            } footer: {
-                Text("New photos are added at the end. Photo layout applies to the whole Album; individual cropping isn’t available.")
+            } header: {
+                Text("Presentation")
             }
 
             if let validationMessage = draft.validationMessage {
-                Section {
+                TesseraeSettingsSection {
                     Label(validationMessage, systemImage: "exclamationmark.circle")
                         .foregroundStyle(.secondary)
                 }
             }
 
             if current != nil {
-                Section {
+                TesseraeSettingsSection {
                     Button("Remove Offline Album", role: .destructive) {
                         deleting = true
                     }
@@ -454,43 +456,64 @@ struct OfflineAlbumEditorView: View {
                 }
             }
         }
-        .scrollContentBackground(.hidden)
+        .tesseraeSettingsLayout()
         .tesseraeScreenBackground()
         .accessibilityIdentifier("offline-album-setup")
     }
 
+    private var albumThumbnails: some View {
+        let ids = offlineAlbumResolvedPhotoOrder(explicitOrder: draft.order, folderOrder: images.map(\.id))
+        let visible = ids.prefix(4).compactMap { id in images.first { $0.id == id } }
+        return HStack(spacing: 3) {
+            ForEach(visible) { image in
+                Color.clear
+                    .overlay { OfflineAlbumOrderThumbnail(image: image) }
+                    .clipped()
+                    .overlay {
+                        if image.id == visible.last?.id, ids.count > visible.count {
+                            Color.black.opacity(0.38)
+                            Text("+\(ids.count - visible.count)")
+                                .font(.headline)
+                                .foregroundStyle(.white)
+                        }
+                    }
+            }
+        }
+        .frame(height: 100)
+        .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .accessibilityHidden(true)
+    }
+
     private func reviewForm(_ preflight: OfflineAlbumPreflightResponse) -> some View {
         Form {
-            Section("Summary") {
+            TesseraeSettingsSection("Summary") {
                 LabeledContent("Album", value: draft.albumDraft.name)
                 LabeledContent("Photos", value: "\(images.count)")
-                LabeledContent("Layout", value: draft.fit == .fill ? "Fill" : "Fit")
+                LabeledContent("Layout", value: String(localized: draft.fit == .fill ? "Fill" : "Fit"))
                 LabeledContent("Playback", value: playbackSummary)
             }
 
-            Section {
+            TesseraeSettingsSection {
                 ForEach(preflight.targets, id: \.deviceID) { target in
                     preflightTargetRow(target)
                 }
             } header: {
                 Text("Display Check")
-            } footer: {
-                Text("Tesserae checks offline capacity and storage for each display. Displays need to connect to sync this Album.")
             }
 
             if hasConflicts {
-                Section {
+                TesseraeSettingsSection {
                     Toggle("Use These Displays for This Album", isOn: $replaceConflicts)
                         .accessibilityIdentifier("offline-album-replace-conflicts")
                 } footer: {
-                    Text("These displays will stop playing their other Offline Albums. The other Albums and photos are kept.")
+                    Text("Replaces playback on these displays. Albums and photos are kept.")
                 }
             }
 
             if preflight.targets.contains(where: { $0.support.state == .unknown }) {
-                Section {
+                TesseraeSettingsSection {
                     Label(
-                        "You can save, but offline playback isn’t guaranteed on displays with unconfirmed support.",
+                        "Some displays may not support offline playback.",
                         systemImage: "exclamationmark.triangle.fill"
                     )
                     .foregroundStyle(TesseraeTheme.warning)
@@ -498,7 +521,7 @@ struct OfflineAlbumEditorView: View {
             }
 
             if isWorking {
-                Section {
+                TesseraeSettingsSection {
                     HStack {
                         ProgressView()
                         Text("Saving Offline Album…")
@@ -507,7 +530,7 @@ struct OfflineAlbumEditorView: View {
                 }
             }
         }
-        .scrollContentBackground(.hidden)
+        .tesseraeSettingsLayout()
         .tesseraeScreenBackground()
         .accessibilityIdentifier("offline-album-review")
     }
@@ -527,44 +550,21 @@ struct OfflineAlbumEditorView: View {
             }
         } label: {
             HStack(spacing: 12) {
-                PhosphorIcon(
-                    name: display.canonicalIconName,
-                    size: 20,
-                    color: interactive ? TesseraeTheme.accent : .secondary,
-                    fallbackSystemName: "display"
-                )
-                .frame(width: 42, height: 42)
-                .background(
-                    (interactive ? TesseraeTheme.accent : Color.secondary).opacity(0.10),
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                )
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(display.name)
-                        .font(.headline)
-                        .foregroundStyle(interactive ? .primary : .secondary)
+                TesseraeSettingsCheckmark(selected: selected)
+                LabeledContent {
                     Text(supportDescription(support))
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(support?.state == .unknown ? TesseraeTheme.warning : .secondary)
-                }
-
-                Spacer(minLength: 8)
-
-                if selected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(TesseraeTheme.accent)
-                } else if support?.state == .unsupported {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                } else {
-                    Image(systemName: "circle")
-                        .foregroundStyle(.tertiary)
+                } label: {
+                    Text(display.name)
                 }
             }
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!interactive)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("offline-album-target-\(display.id)")
     }
 
@@ -583,12 +583,12 @@ struct OfflineAlbumEditorView: View {
             if let plan = target.plan {
                 LabeledContent(
                     plan.accuracy == .exact ? "Local Frames" : "Estimated Local Frames",
-                    value: "\(plan.cacheableFrames) of \(plan.totalFrames)"
+                    value: "\(plan.cacheableFrames) / \(plan.totalFrames)"
                 )
                 .font(.subheadline)
                 LabeledContent(
                     "Offline",
-                    value: plan.fullyOffline ? "Complete" : "Partial"
+                    value: String(localized: plan.fullyOffline ? "Complete" : "Partial")
                 )
                 .font(.subheadline)
                 if let storage = plan.storage {
@@ -791,7 +791,7 @@ private struct OfflineAlbumPhotoOrderView: View {
 
     var body: some View {
         List {
-            Section {
+            TesseraeSettingsSection {
                 ForEach(Array(orderedImages.enumerated()), id: \.element.id) { index, image in
                     HStack(spacing: 12) {
                         OfflineAlbumOrderThumbnail(image: image)
@@ -835,14 +835,10 @@ private struct OfflineAlbumPhotoOrderView: View {
             } header: {
                 Text("Playback Order")
             } footer: {
-                Text(
-                    usesFolderOrder
-                        ? "Following the folder’s natural order."
-                        : "Using a custom order. New photos are appended after these photos."
-                )
+                if !usesFolderOrder { Text("New photos go last.") }
             }
 
-            Section {
+            TesseraeSettingsSection {
                 Button("Use Folder Order", systemImage: "arrow.uturn.backward") {
                     withAnimation {
                         explicitOrder = []
@@ -852,7 +848,7 @@ private struct OfflineAlbumPhotoOrderView: View {
                 .accessibilityIdentifier("offline-album-folder-order")
             }
         }
-        .scrollContentBackground(.hidden)
+        .tesseraeSettingsLayout()
         .tesseraeScreenBackground()
         .environment(\.editMode, $editMode)
         .navigationTitle("Photo Order")

@@ -15,7 +15,7 @@ final class AlbumsAndActivityUITests: XCTestCase {
 
         openAlbumFromFolder(app)
         let name = app.textFields["offline-album-name"]
-        name.tap()
+        name.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)).tap()
         name.typeText(" Updated")
         app.buttons["offline-album-exit"].tap()
         XCTAssertTrue(app.alerts["Discard Changes?"].waitForExistence(timeout: 3))
@@ -59,6 +59,7 @@ final class AlbumsAndActivityUITests: XCTestCase {
         openAlbum(app)
         let target = app.buttons["offline-album-target-e1004-desk"]
         XCTAssertTrue(target.waitForExistence(timeout: 3))
+        attach(app, name: "Album paper settings")
         target.tap()
         let reviewSave = app.buttons["offline-album-review-save"]
         reviewSave.tap()
