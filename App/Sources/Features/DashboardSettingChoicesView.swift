@@ -31,17 +31,15 @@ struct DashboardSettingChoicesView<Details: View>: View {
   var body: some View {
     List {
       if !selected.isEmpty {
-        Section {
+        TesseraeSettingsSection {
           ForEach(selected, id: \.self) { item in
             selectedRow(item)
           }
         } header: {
           Text(LocalizedStringKey(multiple ? "Priority" : "Selected"))
-        } footer: {
-          if multiple && selected.count > 1 { Text("First is preferred.") }
         }
       }
-      Section("Available Choices") {
+      TesseraeSettingsSection("Available Choices") {
         ForEach(choices.filter { !selected.contains($0.value) }, id: \.value) { choice in
           Button {
             select(choice.value)
@@ -81,7 +79,7 @@ struct DashboardSettingChoicesView<Details: View>: View {
       }
       details()
     }
-    .scrollContentBackground(.hidden)
+    .tesseraeSettingsLayout()
     .tesseraeScreenBackground()
     .accessibilityIdentifier("dashboard-setting-choices")
     .navigationTitle(input.label)

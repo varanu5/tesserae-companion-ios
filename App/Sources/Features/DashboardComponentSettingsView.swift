@@ -21,7 +21,7 @@ struct DashboardComponentSettingsView: View {
   var body: some View {
     Form {
       if !component.available {
-        Section {
+        TesseraeSettingsSection {
           Label("Component unavailable", systemImage: "exclamationmark.triangle")
           Text("Check that this widget is installed and enabled on your server.")
         }
@@ -29,7 +29,7 @@ struct DashboardComponentSettingsView: View {
       ForEach(DashboardSettingGroup.allCases) { group in
         let fields = matchingFields.filter { DashboardSettingGroup(field: $0) == group }
         if !fields.isEmpty {
-          Section {
+          TesseraeSettingsSection {
             ForEach(fields) { field in
               DashboardSettingsField(
                 dashboardID: dashboardID, input: field, draft: $draft,
@@ -44,7 +44,7 @@ struct DashboardComponentSettingsView: View {
         }
       }
       if matchingFields.isEmpty {
-        Section {
+        TesseraeSettingsSection {
           Text(
             LocalizedStringKey(
               query.isEmpty ? "No additional component settings" : "No matching settings.")
@@ -53,12 +53,12 @@ struct DashboardComponentSettingsView: View {
         }
       }
       if component.fields.contains(where: { draft.hasChanges(for: $0, component: true) }) {
-        Section {
+        TesseraeSettingsSection {
           Text("Return to Dashboard Settings to save.").foregroundStyle(.secondary)
         }
       }
     }
-    .scrollContentBackground(.hidden)
+    .tesseraeSettingsLayout()
     .tesseraeScreenBackground()
     .searchable(
       text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Settings"
@@ -255,7 +255,7 @@ private struct DashboardSettingDetailView: View {
       } else {
         Form {
           if input.isSupported {
-            Section {
+            TesseraeSettingsSection {
               if mixed {
                 Text("Multiple different values").foregroundStyle(.secondary)
                 Button("Set a shared value") { value.wrappedValue = initialSharedValue }
@@ -267,7 +267,7 @@ private struct DashboardSettingDetailView: View {
           }
           details
         }
-        .scrollContentBackground(.hidden)
+        .tesseraeSettingsLayout()
         .tesseraeScreenBackground()
         .scrollDismissesKeyboard(.interactively)
       }
@@ -278,22 +278,14 @@ private struct DashboardSettingDetailView: View {
   }
 
   @ViewBuilder private var details: some View {
-    if let error { Section { Text(error).foregroundStyle(.red) } }
-    Section("About this setting") {
-      if !input.help.isEmpty { Text(input.help) }
+    if let error { TesseraeSettingsSection { Text(error).foregroundStyle(.red) } }
+    TesseraeSettingsSection {
       if !input.isSupported {
         Text(input.readonlyReason ?? String(localized: "This field requires the web editor."))
         if let webURL {
           Link(destination: webURL) { Label("Open in Tesserae", systemImage: "safari") }
         }
       }
-      if input.required { LabeledContent("Required", value: String(localized: "Yes")) }
-      if !input.secret, let defaultValue = input.defaultValue {
-        LabeledContent("Default", value: defaultSummary(defaultValue))
-      }
-      if let minimum = input.min { LabeledContent("Minimum", value: minimum.formatted()) }
-      if let maximum = input.max { LabeledContent("Maximum", value: maximum.formatted()) }
-      if let step = input.step { LabeledContent("Step", value: step.formatted()) }
       if input.secret {
         Text(secretStatus).foregroundStyle(.secondary)
       } else if isReset {
@@ -301,10 +293,24 @@ private struct DashboardSettingDetailView: View {
       } else if input.usingDefault && !changed {
         Text("Using default").foregroundStyle(.secondary)
       }
-      Text("Return to Dashboard Settings to save.").foregroundStyle(.secondary)
+      if !input.help.isEmpty || input.required || (!input.secret && input.defaultValue != nil)
+        || input.min != nil || input.max != nil || input.step != nil
+      {
+        DisclosureGroup("About this setting") {
+          if !input.help.isEmpty { Text(input.help) }
+          if input.required { LabeledContent("Required", value: String(localized: "Yes")) }
+          if !input.secret, let defaultValue = input.defaultValue {
+            LabeledContent("Default", value: defaultSummary(defaultValue))
+          }
+          if let minimum = input.min { LabeledContent("Minimum", value: minimum.formatted()) }
+          if let maximum = input.max { LabeledContent("Maximum", value: maximum.formatted()) }
+          if let step = input.step { LabeledContent("Step", value: step.formatted()) }
+        }
+        .accessibilityIdentifier("dashboard-setting-info")
+      }
     }
     if input.isSupported && (changed || input.resettable || input.canClear) {
-      Section {
+      TesseraeSettingsSection {
         if changed {
           Button("Keep saved value") {
             numberText = nil

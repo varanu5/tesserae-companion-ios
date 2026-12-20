@@ -851,7 +851,6 @@
 
 /* Compact Dashboard settings */
 "Preferences" = "偏好设置";
-"Save applies all changes." = "保存将应用所有修改。";
 "Return to Dashboard Settings to save." = "返回仪表盘设置后保存。";
 "Web settings" = "网页设置";
 "About this setting" = "设置说明";
@@ -860,7 +859,6 @@
 "Minimum" = "最小值";
 "Maximum" = "最大值";
 "%lld selected" = "已选 %lld 项";
-"First is preferred." = "优先使用排在前面的播放器。";
 "All choices selected" = "已选择全部选项";
 "Yes" = "是";
 "0 updates only on push. An empty wake interval uses the display’s default." = "更新间隔为 0 时仅在推送时更新；唤醒间隔留空则沿用显示屏设置。";
@@ -1427,7 +1425,9 @@
 "Server Information" = "服务器信息";
 "Keep this pairing so you can reconnect later." = "保留配对，下次可直接连接。";
 "You’ll need a new pairing code to connect again." = "再次连接时需要新的配对码。";
+"On push only" = "仅推送时";
 "Manage" = "管理";
+"Updates" = "更新频率";
 "Device Information" = "设备信息";
 "Bluetooth connected" = "蓝牙已连接";
 "Technical Details" = "技术详情";
@@ -1436,6 +1436,7 @@
 "Sync Details" = "同步详情";
 "Shared Lists" = "共享清单";
 "Add Connection" = "添加连接";
+"Edit Name" = "编辑名称";
 "Saved on This Device" = "保存在这台设备上";
 "Forget This Network?" = "忘记此网络？";
 "Screen Mode" = "屏幕模式";
@@ -1456,6 +1457,7 @@
 "Nothing selected. Stop sync to delete the server snapshot." = "未选择任何内容。停止同步即可删除服务器上的快照。";
 "Continue to Health" = "前往「健康」授权";
 "Privacy" = "隐私";
+"Default" = "默认";
 "Back" = "返回";
 
 // Settings, selections and confirmations

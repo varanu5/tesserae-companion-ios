@@ -318,7 +318,7 @@ final class DashboardSettingsUITests: XCTestCase {
     XCTAssertEqual(icon.value as? String, "Calendar")
     let name = app.textFields["dashboard-settings-name"]
     scrollTo(name, in: app)
-    name.tap()
+    app.buttons["dashboard-edit-name"].tap()
     name.typeText(" Updated")
     scrollToTop(in: app)
     XCTAssertTrue(app.buttons["dashboard-settings-save"].isEnabled)
@@ -503,12 +503,17 @@ final class DashboardSettingsUITests: XCTestCase {
     XCTAssertFalse(app.buttons["dashboard-field-choices-demo-reminders-list"].exists)
     title.tap()
     XCTAssertTrue(app.navigationBars["Title"].waitForExistence(timeout: 3))
-    XCTAssertTrue(app.staticTexts["About this setting"].waitForExistence(timeout: 3))
+    let info = app.buttons["dashboard-setting-info"]
+    XCTAssertTrue(info.waitForExistence(timeout: 3))
     XCTAssertTrue(app.buttons["Use widget default"].exists)
     let fieldShot = XCTAttachment(screenshot: app.screenshot())
     fieldShot.name = "Dashboard field paper background"
     fieldShot.lifetime = .keepAlways
     add(fieldShot)
+    XCTAssertFalse(app.staticTexts["Default"].exists)
+    info.tap()
+    XCTAssertTrue(app.staticTexts["Default"].waitForExistence(timeout: 3))
+    info.tap()
     replaceText(app.textFields["Title"], with: "Edited title")
     navigateBack(in: app)
     XCTAssertTrue(title.waitForExistence(timeout: 3))
@@ -553,7 +558,7 @@ final class DashboardSettingsUITests: XCTestCase {
     showLabel.tap()
     XCTAssertEqual(showLabel.value as? String, "0")
     app.buttons["dashboard-field-detail-demo-album-show"].tap()
-    XCTAssertTrue(app.staticTexts["About this setting"].waitForExistence(timeout: 3))
+    XCTAssertTrue(app.buttons["dashboard-setting-info"].waitForExistence(timeout: 3))
     navigateBack(in: app)
     app.buttons["dashboard-field-choices-demo-album-players"].tap()
     let up = app.buttons["dashboard-choice-up-media_player.kitchen"]

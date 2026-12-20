@@ -6,12 +6,13 @@ struct DashboardDetailForm<Content: View>: View {
 
   var body: some View {
     Form(content: content)
-      .scrollContentBackground(.hidden)
+      .tesseraeSettingsLayout()
       .tesseraeScreenBackground()
   }
 }
 
 struct DashboardDetailPreview<Artwork: View, Action: View>: View {
+  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @ViewBuilder let artwork: () -> Artwork
   @ViewBuilder let action: () -> Action
 
@@ -19,7 +20,7 @@ struct DashboardDetailPreview<Artwork: View, Action: View>: View {
     artwork()
       .previewDestination()
       .frame(maxWidth: .infinity)
-      .frame(height: 260)
+      .frame(height: horizontalSizeClass == .compact ? 212 : 260)
       .overlay(alignment: .topTrailing, content: action)
       .listRowInsets(EdgeInsets())
       .listRowBackground(Color.clear)
@@ -73,6 +74,8 @@ struct DashboardSettingsView: View {
   @State private var saved = false
   @State private var numberText: [String: String] = [:]
   @State private var writeDenied = false
+  @State private var choosingIcon = false
+  @FocusState private var editingName: Bool
 
   private var dashboard: DashboardSummary? { model.dashboards.first { $0.id == dashboardID } }
   private var dirty: Bool { draft?.hasChanges == true }
@@ -112,7 +115,7 @@ struct DashboardSettingsView: View {
           }
       }
       if let error {
-        Section {
+        TesseraeSettingsSection {
           Text(error).foregroundStyle(.red).accessibilityIdentifier("dashboard-settings-error")
           if conflict {
             Text("This Dashboard changed elsewhere. Reload its settings before saving again.")
@@ -122,7 +125,7 @@ struct DashboardSettingsView: View {
       }
       if let current = draft {
         if !current.original.canEdit || writeDenied {
-          Section {
+          TesseraeSettingsSection {
             Text(
               "Editing requires permission in Tesserae Settings. Grant Dashboard editing to this app, then reload."
             )
@@ -130,7 +133,7 @@ struct DashboardSettingsView: View {
           }
         }
         if dirty && !canSave {
-          Section {
+          TesseraeSettingsSection {
             Text("Some changes are hidden by the current options. Show those settings to save them, or discard changes when leaving.")
               .foregroundStyle(.secondary)
           }
@@ -139,7 +142,7 @@ struct DashboardSettingsView: View {
         configurationSettings
         preferences
       } else if !model.supportsDashboardSettings {
-        Section {
+        TesseraeSettingsSection {
           Text(
             "This server does not support native Dashboard settings yet. Open this Dashboard in Tesserae to edit it."
           )
@@ -151,6 +154,9 @@ struct DashboardSettingsView: View {
     .navigationTitle(dashboard?.name ?? String(localized: "Dashboard Settings"))
     .navigationBarTitleDisplayMode(.inline)
     .navigationBarBackButtonHidden(dirty || isSaving)
+    .navigationDestination(isPresented: $choosingIcon) {
+      DashboardIconPicker(selection: settingText("icon"))
+    }
     .toolbar {
       if dirty || isSaving {
         ToolbarItem(placement: .topBarLeading) {
@@ -217,7 +223,7 @@ struct DashboardSettingsView: View {
   }
 
   private var overview: some View {
-    Section {
+    TesseraeSettingsSection {
       if let dashboard {
         let display = previewDisplay
         DashboardDetailPreview {
@@ -252,33 +258,54 @@ struct DashboardSettingsView: View {
     }
   }
 
+  private var displaysSummary: String? {
+    guard case .array(let ids) = draft?.settings["device_ids"] else { return nil }
+    if ids.isEmpty { return String(localized: "None selected") }
+    if ids.count == 1 {
+      return model.sortedDisplays.first { .string($0.id) == ids[0] }?.name
+        ?? String(localized: "Unavailable display")
+    }
+    return String(localized: "\(ids.count) displays")
+  }
+
+  private var cadenceSummary: String? {
+    guard case .number(let minutes) = draft?.settings["refresh_minutes"],
+      let value = Int(exactly: minutes), value >= 0 else { return nil }
+    return value == 0 ? String(localized: "On push only") : String(localized: "\(value) min")
+  }
+
+  private var themeSummary: String? {
+    guard let draft, let theme = draft.settings["theme"], theme != .null else { return nil }
+    return draft.original.options["themes"]?.first { $0.value == theme }?.label ?? theme.settingText
+  }
+
   private var preferences: some View {
-    Section("Preferences") {
+    TesseraeSettingsSection("Preferences") {
       NavigationLink {
         Form { displaySettings.disabled(!canEdit) }
-          .scrollContentBackground(.hidden)
+          .tesseraeSettingsLayout()
           .tesseraeScreenBackground()
           .navigationTitle("Displays").navigationBarTitleDisplayMode(.inline)
       } label: {
-        Label("Displays", systemImage: "display")
+        TesseraeSettingsLabel(title: "Displays", symbol: "display", value: displaysSummary)
       }
       .accessibilityIdentifier("dashboard-settings-displays")
       NavigationLink {
         Form { cadenceSettings.disabled(!canEdit) }
-          .scrollContentBackground(.hidden)
+          .tesseraeSettingsLayout()
           .tesseraeScreenBackground()
           .navigationTitle("Updates").navigationBarTitleDisplayMode(.inline)
       } label: {
-        Label("Updates", systemImage: "arrow.triangle.2.circlepath")
+        TesseraeSettingsLabel(title: "Updates", symbol: "arrow.triangle.2.circlepath", value: cadenceSummary)
       }
       .accessibilityIdentifier("dashboard-settings-updates")
       NavigationLink {
         Form { appearanceSettings.disabled(!canEdit) }
-          .scrollContentBackground(.hidden)
+          .tesseraeSettingsLayout()
           .tesseraeScreenBackground()
           .navigationTitle("Appearance").navigationBarTitleDisplayMode(.inline)
       } label: {
-        Label("Appearance", systemImage: "paintpalette")
+        TesseraeSettingsLabel(title: "Appearance", symbol: "paintpalette", value: themeSummary)
       }
       .accessibilityIdentifier("dashboard-settings-appearance")
     }
@@ -288,7 +315,7 @@ struct DashboardSettingsView: View {
     if let binding = Binding($draft) {
       let current = binding.wrappedValue
       if !current.original.displayInputs.isEmpty {
-        Section("Dashboard Configuration") {
+        TesseraeSettingsSection("Dashboard Configuration") {
           ForEach(current.original.displayInputs.filter { current.isVisible($0) }) { input in
             DashboardSettingsField(
               dashboardID: dashboardID, input: input, draft: binding,
@@ -300,7 +327,7 @@ struct DashboardSettingsView: View {
           }
         }
       }
-      Section {
+      TesseraeSettingsSection {
         ForEach(current.original.components) { component in
           NavigationLink {
             DashboardComponentSettingsView(
@@ -346,36 +373,52 @@ struct DashboardSettingsView: View {
         }
       } header: {
         Text("Components")
-      } footer: {
-        if dirty { Text("Save applies all changes.") }
       }
     }
   }
 
   private var generalSettings: some View {
-    Section("General") {
-      LabeledContent("Name") {
-        TextField("Name", text: settingText("name"))
-          .multilineTextAlignment(.trailing)
-          .accessibilityIdentifier("dashboard-settings-name")
-      }
-      fieldError("settings.name")
-      NavigationLink {
-        DashboardIconPicker(selection: settingText("icon"))
-      } label: {
-        LabeledContent("Icon") {
+    TesseraeSettingsSection {
+      HStack(spacing: 8) {
+        Button {
+          choosingIcon = true
+        } label: {
           PhosphorIcon(name: draft?.settings["icon"]?.settingText, size: 24)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Icon")
+        .accessibilityValue(
+          DashboardIconPicker.label(for: draft?.settings["icon"]?.settingText ?? "")
+        )
+        .accessibilityIdentifier("dashboard-settings-icon")
+
+        TextField("Name", text: settingText("name"))
+          .font(.headline)
+          .focused($editingName)
+          .accessibilityIdentifier("dashboard-settings-name")
+        if canEdit && !editingName {
+          Button {
+            editingName = true
+          } label: {
+            Image(systemName: "pencil")
+              .foregroundStyle(.secondary)
+              .frame(minWidth: 44, minHeight: 44)
+              .contentShape(.rect)
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel("Edit Name")
+          .accessibilityIdentifier("dashboard-edit-name")
         }
       }
-      .accessibilityValue(
-        DashboardIconPicker.label(for: draft?.settings["icon"]?.settingText ?? "")
-      )
-      .accessibilityIdentifier("dashboard-settings-icon")
+      fieldError("settings.name")
       fieldError("settings.icon")
     }
   }
+
   private var displaySettings: some View {
-    Section("Displays") {
+    TesseraeSettingsSection("Displays") {
       ForEach(model.sortedDisplays) { display in
         Toggle(
           display.name,
@@ -393,6 +436,7 @@ struct DashboardSettingsView: View {
               if selected { ids.append(.string(display.id)) }
               draft?.settings["device_ids"] = .array(ids)
             }))
+        .toggleStyle(TesseraeSettingsSelectionStyle())
       }
       if case .array(let ids) = draft?.settings["device_ids"] {
         ForEach(
@@ -413,7 +457,7 @@ struct DashboardSettingsView: View {
   }
 
   private var cadenceSettings: some View {
-    Section {
+    TesseraeSettingsSection {
       intervalField("refresh_minutes", title: "Content update interval (minutes)", placeholder: "0")
       fieldError("settings.refresh_minutes")
       intervalField(
@@ -451,7 +495,7 @@ struct DashboardSettingsView: View {
   }
 
   private var appearanceSettings: some View {
-    Section("Appearance") {
+    TesseraeSettingsSection("Appearance") {
       appearancePicker("theme", title: "Theme", options: "themes")
       appearancePicker("style", title: "Style", options: "styles")
       appearancePicker("font", title: "Font", options: "fonts", nullable: true)

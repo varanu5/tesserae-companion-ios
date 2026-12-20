@@ -75,8 +75,10 @@ struct DashboardColorSettingControl: View {
     ))
     .textInputAutocapitalization(.never).autocorrectionDisabled()
     .accessibilityIdentifier("dashboard-color-value-\(input.id)")
-    Text("Use a six-digit hex color, such as #336699.")
-      .font(.footnote).foregroundStyle(.secondary)
+    if DashboardSettingColor(css: value?.settingText ?? "") == nil {
+      Text("Use a six-digit hex color, such as #336699.")
+        .font(.footnote).foregroundStyle(.secondary)
+    }
   }
 }
 
@@ -97,16 +99,16 @@ struct DashboardLocationSettingView<Details: View>: View {
   var body: some View {
     Form {
       if let place = DashboardSettingLocation(value) {
-        Section("Selected") {
+        TesseraeSettingsSection("Selected") {
           Text(place.summary).accessibilityIdentifier("dashboard-location-selected")
           LabeledContent("Latitude", value: place.latitude.formatted())
           LabeledContent("Longitude", value: place.longitude.formatted())
           if !place.timezone.isEmpty { LabeledContent("Time Zone", value: place.timezone) }
         }
       } else if let value, value != .null, value != .object([:]), value != .string("") {
-        Section("Selected") { Text(value.settingText.isEmpty ? String(localized: "Saved location") : value.settingText) }
+        TesseraeSettingsSection("Selected") { Text(value.settingText.isEmpty ? String(localized: "Saved location") : value.settingText) }
       }
-      Section("Location") {
+      TesseraeSettingsSection("Location") {
         TextField("Search places", text: $query)
           .textInputAutocapitalization(.words).autocorrectionDisabled()
           .disabled(!canEdit)
@@ -138,7 +140,7 @@ struct DashboardLocationSettingView<Details: View>: View {
       }
       details()
     }
-    .scrollContentBackground(.hidden)
+    .tesseraeSettingsLayout()
     .tesseraeScreenBackground()
     .scrollDismissesKeyboard(.interactively)
     .navigationTitle(input.label)
@@ -209,7 +211,7 @@ private struct DashboardCoordinateSettingView: View {
 
   var body: some View {
     Form {
-      Section {
+      TesseraeSettingsSection {
         LabeledContent("Latitude") {
           TextField("Latitude", text: $latitude).keyboardType(.numbersAndPunctuation)
             .multilineTextAlignment(.trailing)
@@ -235,7 +237,7 @@ private struct DashboardCoordinateSettingView: View {
       }
       .disabled(!canEdit)
     }
-    .scrollContentBackground(.hidden)
+    .tesseraeSettingsLayout()
     .tesseraeScreenBackground()
     .navigationTitle("Coordinates")
     .navigationBarTitleDisplayMode(.inline)

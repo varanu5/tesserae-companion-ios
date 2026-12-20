@@ -528,7 +528,7 @@ private struct CloudResourceDetail: View {
     private var dashboardContent: some View {
         DashboardDetailForm {
             if let page, model.verifiedDetails.contains(key) {
-                Section {
+                TesseraeSettingsSection {
                     DashboardDetailPreview {
                         preview
                     } action: {
@@ -541,11 +541,11 @@ private struct CloudResourceDetail: View {
                 }
                 dashboardDetails(page)
             } else if isCheckingPreview {
-                Section {
+                TesseraeSettingsSection {
                     DashboardDetailPreview { detailStatus } action: { EmptyView() }
                 }
             } else {
-                Section { detailStatus }
+                TesseraeSettingsSection { detailStatus }
             }
         }
     }
@@ -686,7 +686,7 @@ private struct CloudResourceDetail: View {
     private func dashboardDetails(_ page: CloudPage) -> some View {
         let assigned = model.assignedDisplayIDs(for: page)
         let names = model.sortedDashboardDisplays.filter { assigned.contains($0.id) }.map(\.name)
-        return Section("General") {
+        return TesseraeSettingsSection("General") {
             LabeledContent("Name", value: page.name)
             LabeledContent("Type", value: page.kind.capitalized)
             if !names.isEmpty {
