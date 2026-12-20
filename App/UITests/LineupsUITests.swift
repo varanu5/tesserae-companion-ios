@@ -367,6 +367,10 @@ final class LineupsUITests: XCTestCase {
 
         app.buttons["lineup-editor-duration-photo-frame"].tap()
         XCTAssertTrue(app.pickerWheels.firstMatch.waitForExistence(timeout: 2))
+        let preset = app.buttons["lineup-duration-preset-15"]
+        XCTAssertTrue(preset.isHittable)
+        preset.tap()
+        XCTAssertEqual(app.pickerWheels.element(boundBy: 1).value as? String, "15 min")
         app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "10 min")
         let durationDone = app.buttons["lineup-duration-done"]
         XCTAssertGreaterThanOrEqual(durationDone.frame.width, 44 - 0.01)

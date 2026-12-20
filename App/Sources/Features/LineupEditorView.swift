@@ -258,11 +258,6 @@ private struct LineupIntentPicker: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Choose how this Lineup should behave.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 2)
-
                 ForEach(LineupIntent.allAuthoringCases, id: \.self) { intent in
                     Button {
                         onSelect(intent)
@@ -271,14 +266,8 @@ private struct LineupIntentPicker: View {
                             Image(systemName: intent.editorSymbolName)
                                 .font(.title3.weight(.semibold))
                                 .foregroundStyle(TesseraeTheme.accent)
-                                .frame(width: 44, height: 44)
-                                .background(
-                                    TesseraeTheme.accent.opacity(0.11),
-                                    in: RoundedRectangle(
-                                        cornerRadius: 13,
-                                        style: .continuous
-                                    )
-                                )
+                                .frame(width: 28)
+                                .accessibilityHidden(true)
 
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(intent.editorName)
@@ -296,11 +285,10 @@ private struct LineupIntentPicker: View {
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.tertiary)
                         }
-                        .padding(16)
+                        .padding(.vertical, 12)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .tesseraeCard()
                     .accessibilityIdentifier("lineup-intent-\(intent.rawValue)")
                 }
             }
@@ -554,6 +542,8 @@ private struct LineupEditorForm: View {
         case name
     }
 
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Binding var draft: LineupEditorDraft
 
     @State private var durationDashboard: DashboardSummary?
@@ -607,11 +597,17 @@ private struct LineupEditorForm: View {
 
     var body: some View {
         Form {
-            Section {
-                TextField("Name", text: $draft.name)
-                    .textInputAutocapitalization(.words)
-                    .focused($focusedField, equals: .name)
-                    .accessibilityIdentifier("lineup-editor-name")
+            TesseraeSettingsSection {
+                LabeledContent {
+                    TextField("Name", text: $draft.name)
+                        .textInputAutocapitalization(.words)
+                        .focused($focusedField, equals: .name)
+                        .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
+                        .accessibilityIdentifier("lineup-editor-name")
+                } label: {
+                    Label("Name", systemImage: "pencil")
+                        .foregroundStyle(.primary, .secondary)
+                }
 
                 if draft.takesSingleDashboard {
                     dashboardSelectionLink
@@ -629,17 +625,20 @@ private struct LineupEditorForm: View {
             }
 
             if !draft.takesSingleDashboard && canChooseDashboards {
-                Section {
-                    dashboardSelectionLink
+                TesseraeSettingsSection {
                     orderedDashboards
+                    dashboardSelectionLink
                 } header: {
-                    Text("Dashboards")
+                    if draft.intent == .cycle, !selectedDashboards.isEmpty {
+                        let total = selectedDashboards.reduce(0) { $0 + (draft.dwellMinutes[$1.id] ?? draft.intervalMinutes) }
+                        Text("Playback Order · \(durationLabel(total))")
+                    } else {
+                        Text("Dashboards")
+                    }
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
                         if draft.pageIDs.count < draft.minimumDashboardCount {
                             Text("Choose at least two Dashboards.")
-                        } else if draft.intent == .cycle {
-                            Text("Tap a Dashboard to change its time on screen.")
                         }
 
                         if hasUnassignedDashboard {
@@ -655,9 +654,7 @@ private struct LineupEditorForm: View {
 
             scheduleSection
         }
-        .scrollContentBackground(.hidden)
-        .frame(maxWidth: 820)
-        .frame(maxWidth: .infinity)
+        .tesseraeSettingsLayout()
         .scrollDismissesKeyboard(.interactively)
         .simultaneousGesture(
             DragGesture(minimumDistance: 8)
@@ -710,11 +707,9 @@ private struct LineupEditorForm: View {
                 selection: $draft.deviceIDs
             )
         } label: {
-            LabeledContent {
-                Text(displaySummary)
-            } label: {
-                Text(draft.requiresDisplaySelection ? "Display" : "Displays")
-            }
+            TesseraeSettingsLabel(
+                title: draft.requiresDisplaySelection ? "Display" : "Displays", symbol: "display", value: displaySummary
+            )
         }
         .accessibilityIdentifier("lineup-editor-displays")
     }
@@ -730,11 +725,10 @@ private struct LineupEditorForm: View {
                 selection: $draft.pageIDs
             )
         } label: {
-            LabeledContent {
-                Text(dashboardSummary)
-            } label: {
-                Text(draft.takesSingleDashboard ? "Dashboard" : "Selection")
-            }
+            TesseraeSettingsLabel(
+                title: draft.takesSingleDashboard ? "Dashboard" : "Select & Reorder",
+                symbol: "square.3.layers.3d", value: dashboardSummary
+            )
         }
         .accessibilityIdentifier("lineup-editor-dashboards")
     }
@@ -748,12 +742,7 @@ private struct LineupEditorForm: View {
                     HStack(spacing: 12) {
                         dashboardOrder(index)
 
-                        PhosphorIcon(
-                            name: dashboard.iconName,
-                            size: 17,
-                            color: TesseraeTheme.accent,
-                            fallbackSystemName: "rectangle.grid.2x2"
-                        )
+                        dashboardThumbnail(dashboard)
 
                         Text(dashboard.name)
                             .foregroundStyle(.primary)
@@ -787,16 +776,27 @@ private struct LineupEditorForm: View {
             } else if !draft.takesSingleDashboard {
                 HStack(spacing: 12) {
                     dashboardOrder(index)
-                    Label {
-                        Text(dashboard.name)
-                    } icon: {
-                        PhosphorIcon(
-                            name: dashboard.iconName,
-                            size: 17,
-                            color: TesseraeTheme.accent,
-                            fallbackSystemName: "rectangle.grid.2x2"
-                        )
-                    }
+                    dashboardThumbnail(dashboard)
+                    Text(dashboard.name)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func dashboardThumbnail(_ dashboard: DashboardSummary) -> some View {
+        if !dynamicTypeSize.isAccessibilitySize {
+            let target = draft.deviceIDs.first ?? dashboard.deviceIDs.first
+            PreviewArtwork(
+                state: model.dashboardPreview(for: dashboard, deviceID: target),
+                placeholderSystemName: "rectangle.grid.2x2",
+                placeholderLabel: "", imageLabel: "", accessibilityIdentifier: ""
+            )
+            .frame(width: 54, height: 37)
+            .accessibilityHidden(true)
+            .task(id: target) {
+                if model.dashboardPreview(for: dashboard, deviceID: target)?.data == nil {
+                    await model.loadDashboardPreview(dashboard, deviceID: target)
                 }
             }
         }
@@ -813,7 +813,7 @@ private struct LineupEditorForm: View {
     private var scheduleSection: some View {
         switch draft.intent {
         case .daily:
-            Section("Show every day at") {
+            TesseraeSettingsSection("Show every day at") {
                 DatePicker(
                     "Time",
                     selection: timeBinding(for: \.firesAtMinutes),
@@ -832,16 +832,14 @@ private struct LineupEditorForm: View {
                 }
             }
         case .interval:
-            Section {
+            TesseraeSettingsSection {
                 LineupDurationWheel(minutes: $draft.intervalMinutes)
                     .accessibilityIdentifier("lineup-editor-interval")
             } header: {
                 Text("Refresh interval")
-            } footer: {
-                Text("Tesserae re-renders this Dashboard throughout the day.")
             }
         case .cycle:
-            Section {
+            TesseraeSettingsSection {
                 DisclosureGroup(isExpanded: $showsTiming) {
                     Text("Starts each day at")
                         .font(.subheadline)
@@ -856,7 +854,7 @@ private struct LineupEditorForm: View {
                     .environment(\.timeZone, .gmt)
                     .accessibilityIdentifier("lineup-editor-anchor")
 
-                    Text("Starts with the first Dashboard at this time. The cycle pauses before then each day. Times use the Tesserae server’s time zone.")
+                    Text("Playback pauses until this time each day, then restarts from the first Dashboard (server time).")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } label: {
@@ -916,7 +914,7 @@ private struct LineupDisplayPicker: View {
     var body: some View {
         List {
             if allowsDashboardBindings {
-                Section {
+                TesseraeSettingsSection {
                     Button {
                         selection = []
                         dismiss()
@@ -938,7 +936,7 @@ private struct LineupDisplayPicker: View {
                 }
             }
 
-            Section("Displays") {
+            TesseraeSettingsSection("Displays") {
                 ForEach(displays) { display in
                     Button {
                         if allowsDashboardBindings {
@@ -959,11 +957,7 @@ private struct LineupDisplayPicker: View {
                                 color: TesseraeTheme.accent,
                                 fallbackSystemName: "display"
                             )
-                            .frame(width: 42, height: 42)
-                            .background(
-                                TesseraeTheme.accent.opacity(0.10),
-                                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            )
+                            .frame(width: 24)
 
                             Text(display.name)
                                 .foregroundStyle(Color.primary)
@@ -987,7 +981,7 @@ private struct LineupDisplayPicker: View {
                 )
             }
         }
-        .scrollContentBackground(.hidden)
+        .tesseraeSettingsLayout()
         .tesseraeScreenBackground()
         .navigationTitle("Displays")
         .navigationBarTitleDisplayMode(.inline)
@@ -1115,7 +1109,7 @@ private struct LineupDashboardPicker: View {
     var body: some View {
         List {
             if !isSingleSelection, !selectedDashboards.isEmpty {
-                Section {
+                TesseraeSettingsSection {
                     ForEach(selectedDashboards) { dashboard in
                         Menu {
                             Button("Move Up", systemImage: "arrow.up") {
@@ -1179,7 +1173,7 @@ private struct LineupDashboardPicker: View {
             }
 
             ForEach(sections) { section in
-                Section {
+                TesseraeSettingsSection {
                     ForEach(section.dashboards) { dashboard in
                         Button {
                             if isSingleSelection {
@@ -1239,7 +1233,7 @@ private struct LineupDashboardPicker: View {
             }
 
         }
-        .scrollContentBackground(.hidden)
+        .tesseraeSettingsLayout()
         .tesseraeScreenBackground()
         .navigationTitle("Dashboards")
         .navigationBarTitleDisplayMode(.inline)
@@ -1335,6 +1329,7 @@ private struct LineupDashboardPickerSection: Identifiable {
 private struct LineupDwellEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var contentHeight: CGFloat = 300
+    @ScaledMetric(relativeTo: .subheadline) private var presetWidth: CGFloat = 62
 
     let dashboardName: String
     @Binding var minutes: Int
@@ -1355,6 +1350,24 @@ private struct LineupDwellEditor: View {
                 Text("Time on screen")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: presetWidth), spacing: 6)]) {
+                    ForEach([5, 10, 15, 30, 60], id: \.self) { preset in
+                        let selected = minutes == preset
+                        Button {
+                            minutes = preset
+                        } label: {
+                            Text("\(preset) min")
+                                .font(.subheadline)
+                                .foregroundStyle(selected ? TesseraeTheme.accent : Color.primary)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .background(selected ? TesseraeTheme.accentSoft : Color.primary.opacity(0.06),
+                                            in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        .accessibilityIdentifier("lineup-duration-preset-\(preset)")
+                    }
+                }
                 LineupDurationWheel(minutes: $minutes)
             }
             .padding(.horizontal, 20)
@@ -1463,13 +1476,13 @@ private extension LineupIntent {
     var editorDescription: String {
         switch self {
         case .daily:
-            String(localized: "Show one Dashboard at a set time each day.")
+            String(localized: "One Dashboard at a fixed time")
         case .interval:
-            String(localized: "Keep one Dashboard fresh on a repeating interval.")
+            String(localized: "Refresh one Dashboard regularly")
         case .cycle:
-            String(localized: "Cycle through an ordered set of Dashboards automatically.")
+            String(localized: "Rotate Dashboards automatically")
         case .manual:
-            String(localized: "Switch between an ordered set of Dashboards by hand.")
+            String(localized: "Switch Dashboards by hand")
         }
     }
 }

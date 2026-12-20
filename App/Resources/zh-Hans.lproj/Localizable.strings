@@ -481,7 +481,6 @@
 "Follow Dashboard" = "跟随仪表盘";
 "Other displays apply only to this Lineup." = "另选的显示屏仅用于此播放队列。";
 "Add a display in Tesserae to continue." = "请先在 Tesserae 中添加显示屏。";
-"Tap a Dashboard to change its time on screen." = "轻点仪表盘可调整其显示时长。";
 "Change time on screen" = "调整显示时长";
 "Choose at least two Dashboards." = "请选择至少两个仪表盘。";
 "Selection" = "选择";
@@ -506,7 +505,6 @@
 "Timing" = "时间设置";
 "Starts each day at" = "每天开始于";
 "Starts at %@" = "%@ 开始";
-"Starts with the first Dashboard at this time. The cycle pauses before then each day. Times use the Tesserae server’s time zone." = "每天在此时间从第一个仪表盘开始，在此之前暂停循环。时间以 Tesserae 服务器时区为准。";
 "Dashboard %lld of %lld" = "第 %lld 个仪表盘，共 %lld 个";
 "Drag to reorder, or use the menu to move or remove." = "拖动排序，或使用菜单移动和移除。";
 "1 dashboard" = "1 个仪表盘";
@@ -1427,6 +1425,8 @@
 "You’ll need a new pairing code to connect again." = "再次连接时需要新的配对码。";
 "On push only" = "仅推送时";
 "Manage" = "管理";
+"Playback Order · %@" = "播放顺序 · %@";
+"Select & Reorder" = "选择与排序";
 "Updates" = "更新频率";
 "Device Information" = "设备信息";
 "Bluetooth connected" = "蓝牙已连接";
@@ -1459,9 +1459,37 @@
 "Privacy" = "隐私";
 "Default" = "默认";
 "Back" = "返回";
+"Permission Required" = "需要权限";
+"Shared" = "共享";
+"New Lineup" = "新建播放队列";
+"Unassigned" = "未分配";
+"Not linked to a display" = "未关联显示屏";
+"Choose at least one Dashboard." = "请至少选择一个仪表盘。";
+"Choose the display this Lineup will control." = "请选择此播放队列控制的显示屏。";
+"Enter a Lineup name." = "请输入播放队列名称。";
+"This Lineup type uses exactly one Dashboard." = "此类播放队列只能使用一个仪表盘。";
+"Saving Lineup" = "正在保存播放队列";
+"Lineup Changed" = "播放队列已更改";
+"Couldn’t Load Lineup" = "无法载入播放队列";
+"Couldn’t Save Lineup" = "无法保存播放队列";
+"Reload" = "重新载入";
+"Add a display in Tesserae before creating this Lineup." = "请先在 Tesserae 中添加显示屏，再创建此播放队列。";
+"Refresh interval" = "刷新间隔";
+"Show every day at" = "每日显示时间";
+"Time on screen" = "停留时间";
+"Hours" = "小时";
+"Minutes" = "分钟";
+"%lld hr" = "%lld 小时";
+"%lld hr %lld min" = "%lld 小时 %lld 分钟";
+"%@, %lld minutes" = "%@，%lld 分钟";
 
 // Settings, selections and confirmations
 "Clears local activity for this connection. Server history is hidden here and kept on the server." = "清除当前连接的本机活动。服务器历史仅在本机隐藏。";
+"Playback pauses until this time each day, then restarts from the first Dashboard (server time)." = "每天按服务器时间从第一个仪表盘开始轮播，此前暂停。";
+"One Dashboard at a fixed time" = "定时显示一个仪表盘";
+"Refresh one Dashboard regularly" = "定时刷新同一仪表盘";
+"Rotate Dashboards automatically" = "自动轮播多个仪表盘";
+"Switch Dashboards by hand" = "手动切换仪表盘";
 "Use the new server’s 6-digit pairing code." = "请输入新服务器的 6 位配对码。";
 "Pairs over the display’s saved Wi-Fi." = "使用显示屏已保存的 Wi-Fi 配对。";
 "The display restarts after Wi-Fi and server checks pass." = "Wi-Fi 和服务器验证通过后，显示屏将重启。";
