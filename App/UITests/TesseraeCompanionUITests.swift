@@ -543,6 +543,26 @@ final class TesseraeCompanionUITests: XCTestCase {
         confirmed.name = "PicPak Refresh Speed Confirmed"
         confirmed.lifetime = .keepAlways
         add(confirmed)
+
+        let details = app.buttons["nearby-technical-details"]
+        for _ in 0..<3 where !details.isHittable { app.swipeUp() }
+        details.tap()
+        XCTAssertTrue(app.staticTexts["Firmware"].waitForExistence(timeout: 2))
+        let reset = app.buttons["nearby-reset-options"]
+        for _ in 0..<4 where !reset.isHittable { app.swipeUp() }
+        reset.tap()
+        XCTAssertTrue(app.navigationBars["Reset Options"].waitForExistence(timeout: 3))
+        app.buttons["Clear Wi-Fi Settings"].tap()
+        let confirmation = app.sheets["Clear this display's Wi-Fi settings?"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 3))
+        if confirmation.buttons["Cancel"].exists {
+            confirmation.buttons["Cancel"].tap()
+        } else {
+            // iOS can anchor the confirmation as a popover with no Cancel row.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.85)).tap()
+        }
+        XCTAssertTrue(confirmation.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Factory Reset"].isEnabled)
     }
 
     func testPicPakChangesToSelfHostedOverSavedWiFiAndCanRetryRejectedCode() {
@@ -718,7 +738,7 @@ final class TesseraeCompanionUITests: XCTestCase {
         let save = app.buttons["连接显示屏"]
         for _ in 0..<4 where !save.isHittable { app.swipeUp() }
         save.tap()
-        XCTAssertTrue(app.staticTexts["Display Connected"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["显示屏已连接"].waitForExistence(timeout: 4))
         XCTAssertFalse(app.staticTexts["服务器已保存"].exists)
 
         app.buttons["完成"].tap()
@@ -732,12 +752,17 @@ final class TesseraeCompanionUITests: XCTestCase {
         for _ in 0..<4 where !networks.isHittable { app.swipeUp() }
         networks.tap()
         XCTAssertTrue(app.navigationBars["已知网络"].waitForExistence(timeout: 4))
-        let knownNetwork = app.staticTexts["Home Wi-Fi"]
+        let knownNetwork = app.buttons["Home Wi-Fi"]
         XCTAssertTrue(knownNetwork.waitForExistence(timeout: 4))
         XCTAssertTrue(knownNetwork.isHittable)
         XCTAssertFalse(app.staticTexts["已保存密码"].exists)
         XCTAssertFalse(app.buttons["管理 Home Wi-Fi"].exists)
         readabilityAttachment(app, "Known Networks list")
+        knownNetwork.tap()
+        let forgetAlert = app.alerts["忘记此网络？"]
+        XCTAssertTrue(forgetAlert.waitForExistence(timeout: 3))
+        forgetAlert.buttons["取消"].tap()
+        XCTAssertTrue(knownNetwork.isHittable)
 
         let list = app.descendants(matching: .any)["known-networks-list"].firstMatch
         let rowY = (knownNetwork.frame.midY - list.frame.minY) / list.frame.height

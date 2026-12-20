@@ -449,12 +449,10 @@
 "10 s" = "10 秒";
 "Native" = "原生";
 "Saving refresh speed" = "正在保存刷新速度";
-"Faster refresh may leave ghosting. Applies next refresh." = "较快刷新可能留下残影。下次刷新生效。";
 "Save not confirmed. Checking display…" = "保存尚未确认，正在读取设备设置…";
 "Couldn't save refresh speed. Try again." = "无法保存刷新速度，请重试。";
 "Check Again" = "重新读取";
 "Save Wi-Fi" = "保存 Wi-Fi";
-"Saved after Wi-Fi connects. Server settings stay unchanged." = "Wi-Fi 连接成功后保存，服务器设置保持不变。";
 "Wi-Fi connected. Saving settings…" = "Wi-Fi 已连接，正在保存设置…";
 "Wi-Fi saved. Display is restarting…" = "Wi-Fi 已保存，显示屏正在重启…";
 "Wi-Fi Saved" = "Wi-Fi 已保存";
@@ -541,7 +539,6 @@
 "Reset" = "重置";
 "Restart Display" = "重启显示屏";
 "Save on this device" = "保存到这台设备";
-"Saved by Tesserae on this device." = "由 Tesserae 保存在这台设备上。";
 "Saving screen mode…" = "正在保存屏幕模式…";
 "Scan Again" = "重新扫描";
 "Scan Code" = "扫描验证码";
@@ -628,7 +625,6 @@
 "Other Networks" = "其他网络";
 "Testing Connection…" = "正在测试连接…";
 "Connect Display" = "连接显示屏";
-"Saved only after Wi-Fi and server checks pass." = "仅在 Wi-Fi 和服务器检查均通过后保存。";
 "Command Received" = "已收到指令";
 "Updating Display" = "正在更新显示屏";
 "Sending command to the display…" = "正在向显示屏发送指令…";
@@ -709,7 +705,6 @@
 "Server URL" = "服务器地址";
 "Change Server" = "更改服务器";
 "Switch the display to Automatic before changing servers." = "更换服务器前，请先将显示屏切换到自动模式。";
-"The display uses its saved Wi-Fi and switches after the new server confirms pairing." = "显示屏会使用已保存的 Wi-Fi，并在新服务器确认配对后切换。";
 "The display paired with the new server and is restarting." = "显示屏已与新服务器配对，正在重启。";
 "Server registration could not be confirmed. Check the new server before trying again." = "无法确认设备是否已注册，请先检查新服务器再重试。";
 "Cloud: %@" = "云端：%@";
@@ -728,8 +723,6 @@
 "Server Saved" = "服务器已保存";
 "Connect this app to a server that supports display setup, or enter a server and pairing code manually." = "请将 App 连接到支持设备配网的服务器，或手动输入服务器地址和配对码。";
 "A one-time device pairing code will be requested when you submit." = "提交时会自动获取一次性设备配对码。";
-"Enter a six-digit device pairing code from the new server, not the Bluetooth code on the display." = "请输入新服务器提供的六位设备配对码。此处不是屏幕上的蓝牙验证码。";
-"Confirm Wi-Fi next. The display saves the new server after connection checks pass, then restarts to register there." = "下一步确认 Wi-Fi。连接检查通过后，设备会保存新服务器并重启注册。";
 "The display is restarting to register with the new server." = "设备正在重启，并将向新服务器注册。";
 "Enter a valid HTTP or HTTPS server URL and a six-digit device pairing code." = "请输入有效的 HTTP 或 HTTPS 服务器地址，以及六位设备配对码。";
 "The app's server or Bluetooth connection changed. Review the destination and try again." = "App 的服务器或蓝牙连接已变化，请确认目标服务器后重试。";
@@ -737,8 +730,6 @@
 "Send Photo over Bluetooth" = "通过蓝牙发送照片";
 "Keep this app open and close to the display. Automatic updates stay paused in Bluetooth mode." = "请保持 App 开启并靠近屏幕。蓝牙模式下，自动更新保持暂停。";
 "The display received your photo and will now refresh its screen." = "屏幕已收到照片，即将刷新显示。";
-"Automatic updates use the saved Wi-Fi and server settings." = "自动更新使用已保存的 Wi-Fi 和服务器设置。";
-"Leave Maintenance and wait for the display to restart. Then press its button with this app open to send a photo. Automatic updates and Wi-Fi heartbeats are paused." = "退出维护并等待屏幕重启，然后保持 App 开启，按屏幕按键即可发送照片。自动更新和 Wi-Fi 心跳已暂停。";
 "Authorize this phone in Bluetooth Maintenance first, then choose Manual (Bluetooth)." = "请先在蓝牙维护中授权此手机，并选择“手动（蓝牙）”模式。";
 "Could not connect. Press the display's button and try again." = "无法连接，请按屏幕按键后重试。";
 "Transfer was not confirmed. Press the display's button and try again." = "传输未得到确认，请按屏幕按键后重试。";
@@ -1350,7 +1341,6 @@
 "Use the display’s setup hotspot, or enter Maintenance on the display." = "请使用屏幕的设置热点，或在屏幕上进入维护模式。";
 "Use Display’s Wi-Fi" = "使用屏幕已保存的 Wi-Fi";
 "Add to %@" = "添加到 %@";
-"The display connects to Wi-Fi, then registers with Tesserae Cloud." = "屏幕连接 Wi-Fi 后会注册到 Tesserae Cloud。";
 "Switch the display to Automatic before adding it to Cloud." = "请先将屏幕切换到自动模式，再添加到云端。";
 "Sign in to Cloud again from Choose Connection to allow display pairing." = "请从「选择连接」重新登录云端，授权配对屏幕。";
 "Use the display’s setup hotspot to pair with Cloud, or update the display firmware for Bluetooth pairing." = "请使用屏幕的设置热点配对云端，或更新固件以使用蓝牙配对。";
@@ -1438,10 +1428,24 @@
 "Keep this pairing so you can reconnect later." = "保留配对，下次可直接连接。";
 "You’ll need a new pairing code to connect again." = "再次连接时需要新的配对码。";
 "Manage" = "管理";
+"Device Information" = "设备信息";
+"Bluetooth connected" = "蓝牙已连接";
+"Technical Details" = "技术详情";
+"Reset Options" = "重置选项";
 "Sync Settings" = "同步设置";
 "Sync Details" = "同步详情";
 "Shared Lists" = "共享清单";
 "Add Connection" = "添加连接";
+"Saved on This Device" = "保存在这台设备上";
+"Forget This Network?" = "忘记此网络？";
+"Screen Mode" = "屏幕模式";
+"Automatic (Wi-Fi)" = "自动（Wi-Fi）";
+"Manual (Bluetooth)" = "手动（蓝牙）";
+"Recent Events" = "近期事件";
+"Voltage" = "电压";
+"Restore Automatic (Wi-Fi)" = "恢复自动模式（Wi-Fi）";
+"The display's screen mode settings could not be read. Restore Automatic to use its saved Wi-Fi and server settings." = "无法读取屏幕模式设置。恢复自动模式后，显示屏将使用已保存的 Wi-Fi 和服务器设置。";
+"Display Connected" = "显示屏已连接";
 "Share" = "共享内容";
 "Health Access" = "健康权限";
 "Sleep" = "睡眠";
@@ -1456,6 +1460,14 @@
 
 // Settings, selections and confirmations
 "Clears local activity for this connection. Server history is hidden here and kept on the server." = "清除当前连接的本机活动。服务器历史仅在本机隐藏。";
+"Use the new server’s 6-digit pairing code." = "请输入新服务器的 6 位配对码。";
+"Pairs over the display’s saved Wi-Fi." = "使用显示屏已保存的 Wi-Fi 配对。";
+"The display restarts after Wi-Fi and server checks pass." = "Wi-Fi 和服务器验证通过后，显示屏将重启。";
+"Automatic updates and Wi-Fi heartbeats are paused." = "自动更新和 Wi-Fi 心跳已暂停。";
+"Fast refresh may cause ghosting." = "快速刷新可能留下残影。";
+"After leaving Maintenance, open the app and press PicPak’s button once to send a photo." = "退出维护后，打开 App，按一下 PicPak 按键即可发送照片。";
+"After the display restarts, open the app and press the display button to send a photo." = "显示屏重启后，打开 App，按一下屏幕按键即可发送照片。";
+"Forgetting %@ won’t disconnect displays." = "忘记 %@ 不会断开显示屏的连接。";
 "Only selected summaries are sent to this server." = "仅向当前服务器发送所选摘要。";
 "Checks on app open. Background updates depend on iOS." = "打开 App 时检查更新，后台更新由 iOS 调度。";
 "Excludes routes, location, heart rate, raw samples, identifiers, device details, notes and metadata." = "不包含路线、位置、心率、原始样本、标识符、设备详情、备注或元数据。";

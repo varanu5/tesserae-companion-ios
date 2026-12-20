@@ -30,6 +30,7 @@ struct NearbyDeviceSetupView: View {
     let device: NearbyTesseraeDevice
 
     @State private var screen: Screen = .introduction
+    @State private var showingResetOptions = false
     @State private var scannerPresented = false
     @State private var selectedSSID = ""
     @State private var customSSID = ""
@@ -96,6 +97,7 @@ struct NearbyDeviceSetupView: View {
             .tesseraeScreenBackground()
             .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(isPresented: $showingResetOptions) { resetOptions }
             .toolbar {
                 if showsToolbarCloseButton {
                     ToolbarItem(placement: .cancellationAction) {
@@ -192,6 +194,7 @@ struct NearbyDeviceSetupView: View {
             selectedDetent = preferredDetent(for: screen)
         }
         .onChange(of: screen) { _, newScreen in
+            if newScreen != .maintenance { showingResetOptions = false }
             withAnimation(reduceMotion ? nil : .snappy) {
                 selectedDetent = preferredDetent(for: newScreen)
             }
@@ -344,12 +347,14 @@ struct NearbyDeviceSetupView: View {
         let otherNetworks = nearby.networks.filter { !knownSSIDs.contains($0.ssid) }
 
         return Form {
-            Section("Display") {
-                displayIdentityRows
+            TesseraeSettingsSection {
+                DisclosureGroup { displayIdentityRows } label: {
+                    TesseraeSettingsLabel(title: "Display", symbol: "display", value: device.name)
+                }
             }
 
             if changingServer {
-                Section("New Server") {
+                TesseraeSettingsSection("New Server") {
                     Text(cloudTarget?.name ?? targetServerURL?.absoluteString ?? "")
                         .font(.callout)
                         .textSelection(.enabled)
@@ -360,7 +365,7 @@ struct NearbyDeviceSetupView: View {
             }
 
             if cloudTarget != nil, let ssid = nearby.diagnostics?.ssid {
-                Section {
+                TesseraeSettingsSection {
                     Toggle("Use Display’s Wi-Fi", isOn: $useDisplayWiFi)
                         .onChange(of: useDisplayWiFi) { _, useSaved in
                             if !useSaved { nearby.scanWiFi() }
@@ -371,7 +376,7 @@ struct NearbyDeviceSetupView: View {
             }
 
             if !useDisplayWiFi && !knownNetworks.isEmpty {
-                Section {
+                TesseraeSettingsSection {
                     ForEach(knownNetworks) { knownNetwork in
                         Button {
                             selectNetwork(knownNetwork.ssid)
@@ -402,13 +407,11 @@ struct NearbyDeviceSetupView: View {
                     }
                 } header: {
                     Text("Known Networks")
-                } footer: {
-                    Text("Saved by Tesserae on this device.")
                 }
             }
 
             if !useDisplayWiFi {
-                Section {
+                TesseraeSettingsSection {
                     if otherNetworks.isEmpty {
                         HStack {
                             ProgressView()
@@ -458,7 +461,7 @@ struct NearbyDeviceSetupView: View {
             }
 
             if !useDisplayWiFi && requiresWiFiPassword {
-                Section("Password") {
+                TesseraeSettingsSection("Password") {
                     SecureField("Wi-Fi password", text: $password)
                         .textContentType(.password)
                         .disabled(isLoadingPassword)
@@ -467,25 +470,25 @@ struct NearbyDeviceSetupView: View {
                 }
             }
 
-            Section {
-                Button(configurationButtonTitle) { submitConfiguration() }
-                    .disabled(
-                        isSubmitting || (!useDisplayWiFi && (chosenSSID.isEmpty || isLoadingPassword))
-                            || (cloudTarget != nil && !useDisplayWiFi && requiresWiFiPassword && password.isEmpty)
-                            || (changingServer && !canContinueServerChange)
-                    )
-            } footer: {
-                if cloudTarget != nil {
-                    Text(nearby.statusMessage ?? String(localized: "The display connects to Wi-Fi, then registers with Tesserae Cloud."))
-                } else {
-                    Text(isPicPakMaintenance
-                         ? "Saved after Wi-Fi connects. Server settings stay unchanged."
-                         : "Saved only after Wi-Fi and server checks pass.")
-                }
+            if cloudTarget != nil, let status = nearby.statusMessage {
+                TesseraeSettingsSection { Text(status).font(.footnote).foregroundStyle(.secondary) }
             }
         }
         .disabled(isSubmitting)
-        .scrollContentBackground(.hidden)
+        .tesseraeSettingsLayout()
+        .safeAreaInset(edge: .bottom) {
+            Button { submitConfiguration() } label: {
+                Text(configurationButtonTitle)
+                    .frame(maxWidth: .infinity)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .tesseraeSettingsPrimaryButton()
+            .disabled(
+                isSubmitting || (!useDisplayWiFi && (chosenSSID.isEmpty || isLoadingPassword))
+                    || (cloudTarget != nil && !useDisplayWiFi && requiresWiFiPassword && password.isEmpty)
+                    || (changingServer && !canContinueServerChange)
+            )
+        }
     }
 
     private var configurationButtonTitle: LocalizedStringKey {
@@ -588,7 +591,7 @@ struct NearbyDeviceSetupView: View {
 
     private var serverSetup: some View {
         Form {
-            Section("New Server") {
+            TesseraeSettingsSection("New Server") {
                 Picker("Server", selection: $serverTarget) {
                     if model.supportsDeviceSetup, let instance = model.activeInstance {
                         Text("Self-Hosted: \(instance.name)").tag(ServerTarget.connectedSelfHosted)
@@ -610,7 +613,7 @@ struct NearbyDeviceSetupView: View {
             }
 
             if serverTarget == .manual {
-                Section {
+                TesseraeSettingsSection {
                     TextField("Server URL", text: $serverAddress, prompt: Text(verbatim: "https://tesserae.example.com"))
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
@@ -623,10 +626,10 @@ struct NearbyDeviceSetupView: View {
                         .accessibilityLabel("Device Pairing Code")
                         .accessibilityIdentifier("nearby-server-pairing-code")
                 } footer: {
-                    Text("Enter a six-digit device pairing code from the new server, not the Bluetooth code on the display.")
+                    Text("Use the new server’s 6-digit pairing code.")
                 }
             } else if let targetServerURL {
-                Section {
+                TesseraeSettingsSection {
                     Text(targetServerURL.absoluteString)
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -637,7 +640,7 @@ struct NearbyDeviceSetupView: View {
             }
 
             if supportsPicPakServerChange {
-                Section {
+                TesseraeSettingsSection {
                     Button(configurationButtonTitle) { submitConfiguration() }
                         .disabled(!canContinueServerChange || nearby.connectionState != .ready
                                   || nearby.screenMode == .bluetooth)
@@ -646,122 +649,150 @@ struct NearbyDeviceSetupView: View {
                     if nearby.screenMode == .bluetooth {
                         Text("Switch the display to Automatic before changing servers.")
                     } else {
-                        Text(nearby.statusMessage ?? String(localized: "The display uses its saved Wi-Fi and switches after the new server confirms pairing."))
+                        Text(nearby.statusMessage ?? String(localized: "Pairs over the display’s saved Wi-Fi."))
                     }
                 }
             } else {
-                Section {
+                TesseraeSettingsSection {
                     Button("Continue to Wi-Fi") { continueServerChange() }
                         .disabled(!canContinueServerChange)
                         .accessibilityIdentifier("nearby-server-continue")
                 } footer: {
-                    Text("Confirm Wi-Fi next. The display saves the new server after connection checks pass, then restarts to register there.")
+                    Text("The display restarts after Wi-Fi and server checks pass.")
                 }
             }
         }
         .disabled(isSubmitting)
-        .scrollContentBackground(.hidden)
+        .tesseraeSettingsLayout()
+    }
+
+    private var maintenanceActionsDisabled: Bool {
+        nearby.isSavingScreenMode || nearby.screenModeNeedsReadback
+            || nearby.refreshSpeedSetting.isSaving || nearby.refreshSpeedSetting.needsReadback
+    }
+
+    private var maintenanceIdentity: some View {
+        let record = nearby.displayRecords.record(for: device.id)
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(spacing: 16))
+        return layout {
+            if let record, record.id == nearby.deviceInfo?.id, record.mode == .bluetooth,
+               let preview = record.previewPNG {
+                PreviewArtwork(
+                    state: PreviewImageState(data: preview, eTag: nil, phase: .ready),
+                    placeholderSystemName: "display", placeholderLabel: String(localized: "Preview Unavailable"),
+                    imageLabel: String(localized: "Last Bluetooth Send"),
+                    accessibilityIdentifier: "nearby-maintenance-preview"
+                )
+                .frame(width: 102, height: 62)
+            } else if !dynamicTypeSize.isAccessibilitySize {
+                TesseraeEInkDisplayArtwork(isMaintenance: true)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(device.name).font(.title3.bold())
+                Text(modelName).font(.subheadline).foregroundStyle(.secondary)
+                if nearby.connectionState == .ready {
+                    Label("Bluetooth connected", systemImage: "checkmark.circle")
+                        .font(.footnote)
+                        .foregroundStyle(TesseraeTheme.success)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private var maintenance: some View {
         Form {
             if let error = nearby.displayRecords.storageError {
-                Section {
+                TesseraeSettingsSection {
                     Text(error).font(.footnote).foregroundStyle(TesseraeTheme.warning)
                 }
             }
-            if let diagnostics = nearby.diagnostics {
-                Section {
-                    displayIdentityRows
-                    LabeledContent("Firmware", value: diagnostics.firmware)
-                    LabeledContent(
-                        "Battery",
-                        value: diagnostics.batteryPercent.map { "\($0)%" } ?? "—"
-                    )
-                    if diagnostics.batteryMillivolts > 0 {
-                        LabeledContent("Voltage", value: String(format: "%.2f V", Double(diagnostics.batteryMillivolts) / 1000))
-                    }
-                    if isPicPakMaintenance,
-                       let speed = nearby.refreshSpeedSetting.confirmedValue {
-                        Picker(selection: Binding(
-                            get: { nearby.refreshSpeedSetting.confirmedValue ?? speed },
-                            set: { nearby.setRefreshSpeed($0) }
-                        )) {
-                            ForEach(BLERefreshSpeed.allCases, id: \.self) { option in
-                                Text(option.displayName).tag(option)
-                            }
-                        } label: {
-                            HStack {
-                                Text("Refresh Speed")
-                                if nearby.refreshSpeedSetting.isSaving {
-                                    ProgressView()
-                                        .accessibilityLabel("Saving refresh speed")
+            TesseraeSettingsSection { maintenanceIdentity }
+            if nearby.diagnostics != nil {
+                if (nearby.supportsScreenMode && nearby.screenMode != nil)
+                    || (isPicPakMaintenance && nearby.refreshSpeedSetting.confirmedValue != nil) {
+                    TesseraeSettingsSection {
+                        if nearby.supportsScreenMode, let mode = nearby.screenMode {
+                            Picker("Screen Mode", selection: Binding(
+                                get: { nearby.screenMode ?? mode },
+                                set: { nearby.setScreenMode($0) }
+                            )) {
+                                ForEach(BLEScreenMode.allCases, id: \.self) { mode in
+                                    Text(mode.title).tag(mode)
                                 }
                             }
-                        }
-                        .disabled(
-                            nearby.isSavingScreenMode
-                                || nearby.refreshSpeedSetting.isSaving
-                                || nearby.refreshSpeedSetting.needsReadback
-                                || nearby.connectionState != .ready
-                        )
-                        .accessibilityIdentifier("nearby-refresh-speed")
-                        .accessibilityValue(nearby.refreshSpeedSetting.confirmedValue?.displayName ?? "")
-
-                        if let message = nearby.refreshSpeedSetting.errorMessage {
-                            Text(message)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                            if nearby.refreshSpeedSetting.needsReadback {
+                            .accessibilityIdentifier("nearby-screen-mode")
+                            .accessibilityValue((nearby.screenMode ?? mode).title)
+                            .disabled(nearby.isSavingScreenMode || nearby.screenModeNeedsReadback
+                                      || nearby.refreshSpeedSetting.isSaving || nearby.refreshSpeedSetting.needsReadback
+                                      || nearby.connectionState != .ready)
+                            if nearby.isSavingScreenMode {
+                                HStack { ProgressView(); Text("Saving screen mode…") }
+                            } else if mode == .bluetooth, !nearby.photoAuthorized {
+                                Button("Allow This Device") { nearby.setScreenMode(.bluetooth) }
+                                    .disabled(nearby.screenModeNeedsReadback || nearby.connectionState != .ready)
+                            }
+                            if let message = nearby.screenModeError {
+                                Text(message).font(.footnote).foregroundStyle(.secondary)
+                            }
+                            if nearby.screenModeNeedsReadback {
                                 Button("Check Again") { nearby.requestDiagnostics() }
                             }
                         }
-                    }
-                } header: {
-                    Text("Display")
-                } footer: {
-                    if isPicPakMaintenance,
-                       nearby.refreshSpeedSetting.confirmedValue != nil {
-                        Text("Faster refresh may leave ghosting. Applies next refresh.")
-                    }
-                }
-                if nearby.supportsScreenMode, let mode = nearby.screenMode {
-                    Section {
-                        Picker("Screen Mode", selection: Binding(
-                            get: { nearby.screenMode ?? mode },
-                            set: { nearby.setScreenMode($0) }
-                        )) {
-                            ForEach(BLEScreenMode.allCases, id: \.self) { mode in
-                                Text(mode.title).tag(mode)
+                        if isPicPakMaintenance,
+                           let speed = nearby.refreshSpeedSetting.confirmedValue {
+                            Picker(selection: Binding(
+                                get: { nearby.refreshSpeedSetting.confirmedValue ?? speed },
+                                set: { nearby.setRefreshSpeed($0) }
+                            )) {
+                                ForEach(BLERefreshSpeed.allCases, id: \.self) { option in
+                                    Text(option.displayName).tag(option)
+                                }
+                            } label: {
+                                HStack {
+                                    Text("Refresh Speed")
+                                    if nearby.refreshSpeedSetting.isSaving {
+                                        ProgressView()
+                                            .accessibilityLabel("Saving refresh speed")
+                                    }
+                                }
+                            }
+                            .disabled(
+                                nearby.isSavingScreenMode
+                                    || nearby.refreshSpeedSetting.isSaving
+                                    || nearby.refreshSpeedSetting.needsReadback
+                                    || nearby.connectionState != .ready
+                            )
+                            .accessibilityIdentifier("nearby-refresh-speed")
+                            .accessibilityValue(nearby.refreshSpeedSetting.confirmedValue?.displayName ?? "")
+
+                            if let message = nearby.refreshSpeedSetting.errorMessage {
+                                Text(message)
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                                if nearby.refreshSpeedSetting.needsReadback {
+                                    Button("Check Again") { nearby.requestDiagnostics() }
+                                }
                             }
                         }
-                        .accessibilityIdentifier("nearby-screen-mode")
-                        .accessibilityValue((nearby.screenMode ?? mode).title)
-                        .disabled(nearby.isSavingScreenMode || nearby.screenModeNeedsReadback
-                                  || nearby.refreshSpeedSetting.isSaving || nearby.refreshSpeedSetting.needsReadback
-                                  || nearby.connectionState != .ready)
-                        if nearby.isSavingScreenMode {
-                            HStack { ProgressView(); Text("Saving screen mode…") }
-                        } else if mode == .bluetooth, !nearby.photoAuthorized {
-                            Button("Allow This Device") { nearby.setScreenMode(.bluetooth) }
-                                .disabled(nearby.screenModeNeedsReadback || nearby.connectionState != .ready)
-                        }
-                        if let message = nearby.screenModeError {
-                            Text(message).font(.footnote).foregroundStyle(.secondary)
-                        }
-                        if nearby.screenModeNeedsReadback {
-                            Button("Check Again") { nearby.requestDiagnostics() }
-                        }
+                    } header: {
+                        Text("Display")
                     } footer: {
-                        Text(mode == .bluetooth
-                             ? (isPicPakMaintenance
-                                ? String(localized: "After leaving Maintenance, press PicPak's button once with this app open to send a photo. Automatic updates and Wi-Fi heartbeats are paused.")
-                                : String(localized: "Leave Maintenance and wait for the display to restart. Then press its button with this app open to send a photo. Automatic updates and Wi-Fi heartbeats are paused."))
-                             : String(localized: "Automatic updates use the saved Wi-Fi and server settings."))
+                        VStack(alignment: .leading, spacing: 4) {
+                            if nearby.supportsScreenMode && nearby.screenMode == .bluetooth {
+                                Text("Automatic updates and Wi-Fi heartbeats are paused.")
+                            }
+                            if isPicPakMaintenance, let speed = nearby.refreshSpeedSetting.confirmedValue,
+                               speed != .native {
+                                Text("Fast refresh may cause ghosting.")
+                            }
+                        }
                     }
                 }
                 if nearby.screenModeUnavailable {
-                    Section {
+                    TesseraeSettingsSection {
                         Text("The display's screen mode settings could not be read. Restore Automatic to use its saved Wi-Fi and server settings.")
                             .font(.footnote).foregroundStyle(.secondary)
                         Button("Restore Automatic (Wi-Fi)") { nearby.setScreenMode(.wifi) }
@@ -778,47 +809,21 @@ struct NearbyDeviceSetupView: View {
                         }
                     }
                 }
-                Section("Current Network") {
-                    LabeledContent("Wi-Fi", value: diagnostics.ssid ?? "Not configured")
-                    LabeledContent("IP Address", value: diagnostics.ipAddress ?? "—")
-                    LabeledContent(
-                        "Signal",
-                        value: diagnostics.rssi == 0 ? "—" : "\(diagnostics.rssi) dBm"
-                    )
-                    if !diagnostics.isServerConfigured {
-                        LabeledContent("Server", value: "Not configured")
-                    }
-                }
-                if !diagnostics.logs.isEmpty {
-                    Section {
-                        DisclosureGroup(
-                            "Recent Events",
-                            isExpanded: $recentEventsExpanded
-                        ) {
-                            ForEach(
-                                Array(diagnostics.logs.enumerated()),
-                                id: \.offset
-                            ) { _, log in
-                                Text(log).font(.caption.monospaced())
-                            }
-                        }
-                    }
-                }
             } else {
-                Section {
+                TesseraeSettingsSection {
                     HStack { ProgressView(); Text("Reading diagnostics…") }
                     Button("Try Again") { nearby.requestDiagnostics() }
                 }
             }
 
             if let name = currentCloudRegistration {
-                Section("Tesserae Cloud") {
+                TesseraeSettingsSection("Tesserae Cloud") {
                     Label("Already registered in \(name)", systemImage: "checkmark.icloud")
                 }
             } else if isPicPakMaintenance, let cloud = host.cloud,
                       let account = cloud.snapshot?.account, account.role == "owner",
                       host.savedConnections.contains(where: { $0.id == cloud.fence.connectionID }) {
-                Section("Tesserae Cloud") {
+                TesseraeSettingsSection("Tesserae Cloud") {
                     if nearby.deviceInfo?.cloudPairingURL == cloud.client.issuer,
                        nearby.deviceInfo?.hardwareMAC != nil {
                         if nearby.screenMode == .bluetooth {
@@ -843,24 +848,97 @@ struct NearbyDeviceSetupView: View {
                 }
             }
 
-            Section("Actions") {
-                Button("Repair or Change Wi-Fi", systemImage: "wifi") {
+            TesseraeSettingsSection("Connection") {
+                Button {
                     changingServer = false
                     useDisplayWiFi = false
                     screen = .wifi
                     nearby.scanWiFi()
+                } label: {
+                    maintenanceLink("Repair or Change Wi-Fi", symbol: "wifi", value: nearby.diagnostics?.ssid)
                 }
+                .accessibilityLabel("Repair or Change Wi-Fi")
+                .accessibilityValue(nearby.diagnostics?.ssid ?? "")
                 if !isPicPakMaintenance || supportsPicPakServerChange {
-                    Button("Change Server", systemImage: "server.rack") { startServerChange() }
+                    Button { startServerChange() } label: {
+                        maintenanceLink("Change Server", symbol: "server.rack")
+                    }
                     .accessibilityIdentifier("nearby-change-server")
                 }
+            }
+            .disabled(maintenanceActionsDisabled)
+
+            if let diagnostics = nearby.diagnostics {
+                TesseraeSettingsSection("Device Information") {
+                    LabeledContent("Battery", value: diagnostics.batteryPercent.map { "\($0)%" } ?? "—")
+                    DisclosureGroup {
+                        displayIdentityRows
+                        if nearby.supportsScreenMode && nearby.screenMode == .bluetooth {
+                            Text(isPicPakMaintenance
+                                 ? "After leaving Maintenance, open the app and press PicPak’s button once to send a photo."
+                                 : "After the display restarts, open the app and press the display button to send a photo.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        LabeledContent("Firmware", value: diagnostics.firmware)
+                        if diagnostics.batteryMillivolts > 0 {
+                            LabeledContent("Voltage", value: String(format: "%.2f V", Double(diagnostics.batteryMillivolts) / 1000))
+                        }
+                        LabeledContent("Wi-Fi", value: diagnostics.ssid ?? String(localized: "Not configured"))
+                        LabeledContent("IP Address", value: diagnostics.ipAddress ?? "—")
+                        LabeledContent("Signal", value: diagnostics.rssi == 0 ? "—" : "\(diagnostics.rssi) dBm")
+                        if !diagnostics.isServerConfigured {
+                            LabeledContent("Server", value: String(localized: "Not configured"))
+                        }
+                        if !diagnostics.logs.isEmpty {
+                            DisclosureGroup("Recent Events", isExpanded: $recentEventsExpanded) {
+                                ForEach(Array(diagnostics.logs.enumerated()), id: \.offset) { _, log in
+                                    Text(log).font(.caption.monospaced())
+                                }
+                            }
+                        }
+                    } label: {
+                        LabeledContent("Technical Details", value: diagnostics.firmware)
+                    }
+                    .accessibilityIdentifier("nearby-technical-details")
+                }
+            }
+
+            TesseraeSettingsSection {
                 Button("Restart Display", systemImage: "arrow.clockwise") {
                     nearby.reboot()
                 }
+                .foregroundStyle(.primary)
+                Button {
+                    showingResetOptions = true
+                } label: {
+                    maintenanceLink("Reset Options", symbol: "slider.horizontal.3")
+                }
+                .accessibilityIdentifier("nearby-reset-options")
             }
-            .disabled(nearby.isSavingScreenMode || nearby.screenModeNeedsReadback || nearby.refreshSpeedSetting.isSaving || nearby.refreshSpeedSetting.needsReadback)
+            .disabled(maintenanceActionsDisabled)
 
-            Section("Reset") {
+            if let status = nearby.statusMessage {
+                TesseraeSettingsSection { Text(status).foregroundStyle(.secondary) }
+            }
+        }
+        .tesseraeSettingsLayout()
+    }
+
+    private func maintenanceLink(_ title: LocalizedStringKey, symbol: String, value: String? = nil) -> some View {
+        HStack {
+            TesseraeSettingsLabel(title: title, symbol: symbol, value: value)
+            Image(systemName: "chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        .foregroundStyle(Color.primary)
+    }
+
+    private var resetOptions: some View {
+        Form {
+            TesseraeSettingsSection {
                 Button(role: .destructive) {
                     clearWiFiConfirmationPresented = true
                 } label: {
@@ -899,13 +977,12 @@ struct NearbyDeviceSetupView: View {
                     Text("Erases Wi-Fi, server, and display settings, then restarts as a new display.")
                 }
             }
-            .disabled(nearby.isSavingScreenMode || nearby.screenModeNeedsReadback || nearby.refreshSpeedSetting.isSaving || nearby.refreshSpeedSetting.needsReadback)
-
-            if let status = nearby.statusMessage {
-                Section { Text(status).foregroundStyle(.secondary) }
-            }
+            .disabled(maintenanceActionsDisabled || nearby.connectionState != .ready)
         }
-        .scrollContentBackground(.hidden)
+        .tesseraeSettingsLayout()
+        .tesseraeScreenBackground()
+        .navigationTitle("Reset Options")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private var completion: some View {
@@ -1413,42 +1490,61 @@ struct KnownNetworksView: View {
     @Environment(ConnectionHost.self) private var host
     @Environment(SetupNetworkStore.self) private var setupNetworks
     @State private var networkError: String?
+    @State private var networkToForget: String?
+
+    private func forget(_ ssid: String) {
+        Task {
+            do { try await setupNetworks.remove(ssid: ssid) }
+            catch { networkError = error.localizedDescription }
+        }
+    }
 
     var body: some View {
-        List(setupNetworks.networks) { network in
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Image(systemName: "wifi")
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(network.ssid)
-                        .font(.body.weight(.medium))
-                    if network.hasSavedPassword {
-                        Text("Password saved")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+        List {
+            if !setupNetworks.networks.isEmpty {
+                TesseraeSettingsSection {
+                    ForEach(setupNetworks.networks) { network in
+                        Button {
+                            networkToForget = network.ssid
+                        } label: {
+                            HStack {
+                                TesseraeSettingsLabel(
+                                    title: "\(network.ssid)", symbol: "wifi",
+                                    value: network.hasSavedPassword ? String(localized: "Password saved") : nil
+                                )
+                                Image(systemName: "chevron.forward")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                                    .accessibilityHidden(true)
+                            }
+                            .frame(minHeight: 44)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .swipeActions {
+                            Button("Forget", systemImage: "trash", role: .destructive) {
+                                forget(network.ssid)
+                            }
+                        }
                     }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-            .swipeActions {
-                Button("Forget", systemImage: "trash", role: .destructive) {
-                    Task {
-                        do { try await setupNetworks.remove(ssid: network.ssid) }
-                        catch { networkError = error.localizedDescription }
-                    }
+                } header: {
+                    Text("Saved on This Device")
                 }
             }
         }
+        .alert("Forget This Network?", isPresented: Binding(
+            get: { networkToForget != nil },
+            set: { if !$0 { networkToForget = nil } }
+        ), presenting: networkToForget) { ssid in
+            Button("Forget", role: .destructive) { forget(ssid) }
+            Button("Cancel", role: .cancel) {}
+        } message: { ssid in
+            Text("Forgetting \(ssid) won’t disconnect displays.")
+        }
         .listStyle(.insetGrouped)
         .contentMargins(.top, 2, for: .scrollContent)
-        .environment(\.defaultMinListRowHeight, 44)
-        .scrollContentBackground(.hidden)
+        .tesseraeSettingsLayout()
         .accessibilityIdentifier("known-networks-list")
-        .frame(maxWidth: 820)
-        .frame(maxWidth: .infinity)
         .overlay {
             if setupNetworks.networks.isEmpty {
                 VStack(spacing: 8) {
