@@ -311,6 +311,7 @@ private struct ServerDetailsView: View {
     @Environment(ConnectionHost.self) private var connectionHost
     @State private var confirmsUnpair = false
     @State private var unpairingSession: CompanionConnectionSession?
+    @ScaledMetric(relativeTo: .body) private var actionIconSize: CGFloat = 22
     let onChooseConnection: () -> Void
 
     var body: some View {
@@ -326,8 +327,11 @@ private struct ServerDetailsView: View {
                         value: statusValue,
                         valueColor: model.connectionHealth == .connected ? TesseraeTheme.success : .secondary
                     )
-                    Button("Choose Connection", systemImage: "arrow.left.arrow.right", action: onChooseConnection)
-                        .disabled(connectionHost.isSwitching)
+                    Button(action: onChooseConnection) {
+                        actionLabel("Choose Connection", icon: "arrows-left-right")
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(connectionHost.isSwitching)
                     if model.connectionMode == .live {
                         TesseraeSettingsWebLink(
                             title: "Open Tesserae Web", symbol: "safari",
@@ -343,33 +347,12 @@ private struct ServerDetailsView: View {
                     }
                 }
 
-                if model.connectionMode == .demo {
-                    TesseraeSettingsSection {
-                        Button("Exit Demo", systemImage: "link.badge.minus", role: .destructive) {
-                            if let session = model.connectionSession { signOut(session) }
-                        }
+                TesseraeSettingsSection {
+                    VStack(spacing: 8) {
+                        Divider()
+                        connectionActions
                     }
-                    .disabled(actionsDisabled)
-                } else {
-                    TesseraeSettingsSection {
-                        if model.activeConnectionFence != nil {
-                            Button("Disconnect", systemImage: "xmark") {
-                                guard let session = model.connectionSession else { return }
-                                Task {
-                                    await connectionHost.disconnectLocal(expected: session)
-                                    if model.activeInstance == nil { dismiss() }
-                                }
-                            }
-                            .accessibilityHint("Keep this pairing so you can reconnect later.")
-                            .accessibilityIdentifier("disconnect-local-server")
-                        }
-                        Button("Unpair", systemImage: "link.badge.minus", role: .destructive) {
-                            guard let session = model.connectionSession else { return }
-                            unpairingSession = session
-                            confirmsUnpair = true
-                        }
-                        .accessibilityIdentifier("unpair-local-server")
-                    }
+                    .buttonStyle(.plain)
                     .disabled(actionsDisabled)
                 }
             }
@@ -385,6 +368,50 @@ private struct ServerDetailsView: View {
         } message: { _ in
             Text("You’ll need a new pairing code to connect again.")
         }
+    }
+
+    @ViewBuilder
+    private var connectionActions: some View {
+        if model.connectionMode == .demo {
+            Button(role: .destructive) {
+                if let session = model.connectionSession { signOut(session) }
+            } label: {
+                actionLabel("Exit Demo", icon: "x")
+            }
+        } else {
+            if model.activeConnectionFence != nil {
+                Button {
+                    guard let session = model.connectionSession else { return }
+                    Task {
+                        await connectionHost.disconnectLocal(expected: session)
+                        if model.activeInstance == nil { dismiss() }
+                    }
+                } label: {
+                    actionLabel("Disconnect", icon: "x")
+                }
+                .accessibilityHint("Keep this pairing so you can reconnect later.")
+                .accessibilityIdentifier("disconnect-local-server")
+            }
+            Button(role: .destructive) {
+                guard let session = model.connectionSession else { return }
+                unpairingSession = session
+                confirmsUnpair = true
+            } label: {
+                actionLabel("Unpair", icon: "link-break")
+            }
+            .accessibilityHint("You’ll need a new pairing code to connect again.")
+            .accessibilityIdentifier("unpair-local-server")
+        }
+    }
+
+    private func actionLabel(_ title: LocalizedStringKey, icon: String) -> some View {
+        HStack(spacing: 13) {
+            PhosphorIcon(name: icon, size: actionIconSize, color: TesseraeTheme.accent)
+            Text(title).fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(TesseraeTheme.accent)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(.rect)
     }
 
     private var actionsDisabled: Bool {

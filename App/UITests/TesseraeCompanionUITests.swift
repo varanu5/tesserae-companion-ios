@@ -284,7 +284,7 @@ final class TesseraeCompanionUITests: XCTestCase {
     }
 
     func testSettingsSummaryAndDestinations() throws {
-        let app = try launchFixtureConnectedApp()
+        let app = try launchFixtureConnectedApp(savedConnections: true)
         app.buttons["root-settings"].firstMatch.tap()
         let details = app.buttons["local-server-details"]
         let chooser = app.buttons["choose-connection"]
@@ -301,8 +301,22 @@ final class TesseraeCompanionUITests: XCTestCase {
         XCTAssertTrue(bar.waitForExistence(timeout: 5))
         bar.swipeDown()
         XCTAssertTrue(bar.exists)
-        XCTAssertTrue(app.buttons["unpair-local-server"].exists)
+        let disconnect = app.buttons["disconnect-local-server"]
+        let unpair = app.buttons["unpair-local-server"]
+        for _ in 0..<3 where !unpair.isHittable { app.swipeUp() }
+        XCTAssertTrue(disconnect.isHittable)
+        XCTAssertTrue(unpair.isHittable)
+        XCTAssertEqual(disconnect.frame.minX, unpair.frame.minX, accuracy: 1)
+        XCTAssertEqual(disconnect.frame.width, unpair.frame.width, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(disconnect.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(unpair.frame.height, 44)
+        XCTAssertLessThanOrEqual(disconnect.frame.maxY, unpair.frame.minY)
         readabilityAttachment(app, "Settings server details")
+        unpair.tap()
+        let confirmation = app.alerts["Unpair This Server?"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 4))
+        confirmation.buttons["Cancel"].tap()
+        XCTAssertTrue(disconnect.isHittable)
         bar.buttons.firstMatch.tap()
 
         for (id, title) in [("settings-reminders", "Reminders"), ("settings-health", "Health"),
@@ -335,10 +349,33 @@ final class TesseraeCompanionUITests: XCTestCase {
         }
     }
 
+    func testServerActionsRemainReachableWithAccessibilityText() throws {
+        let app = try makeFixtureApp(savedConnections: true)
+        app.launchEnvironment["TESSERAE_UI_TEST_COLOR_SCHEME"] = "dark"
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        connectUsingPrefilledFixtureAddress(in: app)
+        let settings = app.buttons["root-settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 8))
+        settings.tap()
+        let server = app.buttons["local-server-details"]
+        XCTAssertTrue(server.waitForExistence(timeout: 5))
+        server.tap()
+        XCTAssertTrue(app.navigationBars["Server Details"].waitForExistence(timeout: 5))
+        let unpair = app.buttons["unpair-local-server"]
+        for _ in 0..<6 where !unpair.isHittable { app.swipeUp() }
+        XCTAssertTrue(unpair.isHittable)
+        XCTAssertTrue(app.buttons["disconnect-local-server"].isHittable)
+        readabilityAttachment(app, "Server actions large text")
+        unpair.tap()
+        let cancel = app.alerts["Unpair This Server?"].buttons["Cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 4))
+        cancel.tap()
+        XCTAssertTrue(unpair.isHittable)
+    }
+
     func testSettingsChineseServerDetails() throws {
-        let app = try makeFixtureApp()
-        app.launchEnvironment.removeValue(forKey: "TESSERAE_USE_IN_MEMORY_CREDENTIALS")
-        app.launchEnvironment["TESSERAE_CLOUD_TEST_NAMESPACE"] = UUID().uuidString
+        let app = try makeFixtureApp(savedConnections: true)
         app.launchArguments += ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
         let local = app.segmentedControls["connection-type"].buttons["自建"]
@@ -3753,7 +3790,7 @@ final class TesseraeCompanionUITests: XCTestCase {
         XCTAssertFalse(app.buttons["gallery-add-photos"].exists)
     }
 
-    private func makeFixtureApp() throws -> XCUIApplication {
+    private func makeFixtureApp(savedConnections: Bool = false) throws -> XCUIApplication {
         let baseURL = "http://127.0.0.1:18765"
         guard
             let probeURL = URL(string: "\(baseURL)/api/app/v1"),
@@ -3765,12 +3802,16 @@ final class TesseraeCompanionUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["TESSERAE_SERVER_URL"] = baseURL
         app.launchEnvironment["TESSERAE_PAIRING_CODE"] = "482193"
-        app.launchEnvironment["TESSERAE_USE_IN_MEMORY_CREDENTIALS"] = "1"
+        if savedConnections {
+            app.launchEnvironment["TESSERAE_CLOUD_TEST_NAMESPACE"] = UUID().uuidString
+        } else {
+            app.launchEnvironment["TESSERAE_USE_IN_MEMORY_CREDENTIALS"] = "1"
+        }
         return app
     }
 
-    private func launchFixtureConnectedApp() throws -> XCUIApplication {
-        let app = try makeFixtureApp()
+    private func launchFixtureConnectedApp(savedConnections: Bool = false) throws -> XCUIApplication {
+        let app = try makeFixtureApp(savedConnections: savedConnections)
         app.launch()
 
         connectUsingPrefilledFixtureAddress(in: app)
