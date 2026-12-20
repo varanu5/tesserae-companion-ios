@@ -50,6 +50,14 @@ capabilities.
   and Next operate on the selected displays when supported.
 - Saved connections show progress or a retry hint on the selected row.
   Reminders settings show the current selection count alongside sync status.
+- Settings now separates connection details from switching. Saved servers and
+  Cloud workspaces appear together, with a checkmark on the current connection.
+- Configuration pages use lighter section headings and the shared paper
+  background. Lineups show Dashboard thumbnails and cycle duration, and
+  Offline Albums preview the selected photo order.
+- Display maintenance puts common controls first and groups diagnostics and
+  reset options separately. Health and Reminders show pending sync changes
+  alongside the selected data.
 
 ## [0.9.0] - 2026-12-02
 

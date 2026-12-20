@@ -393,8 +393,10 @@ editable inline. Other edits, help, defaults, clear and reset actions live on
 the field's detail page. Unsupported controls retain their stored values and
 show the server's read-only reason alongside the web editor shortcut.
 
-Dashboard Settings opens with a large preview and an overlaid push button at
-the top right. More and the accessible Save checkmark use the root-page toolbar
+Dashboard Settings opens with a compact preview and an overlaid push button at
+the top right. The icon and editable name share one row. The display, update
+and appearance links summarize the current draft. More and the accessible
+Save checkmark use the shared toolbar
 capsule, with equal 44-point targets and a muted disabled Save state. The icon
 picker renders the same Phosphor glyphs as Dashboard cards, including the
 existing icon when it is outside the curated choices.
@@ -485,16 +487,14 @@ The iPhone app uses four top-level areas:
 4. **Activity** — immediate Companion Job progress plus canonical server
    History and resend when supported.
 
-Settings is presented from the instance switcher and contains:
+Settings opens from the root toolbar. Tap the current connection for server
+or Cloud account details. Switch opens saved servers and workspaces with a
+checkmark on the active connection and an option to add another.
 
-- paired instances;
-- default photo targets;
-- favourite dashboard;
-- web management;
-- connection diagnostics;
-- token removal/re-pair;
-- About, official-app identity, privacy, acknowledgements, and
-  version compatibility.
+Displays groups nearby setup, maintenance and known networks. For local
+connections, Data & Privacy shows Reminders, Health and local Activity.
+Clearing Activity requires confirmation on the Local Activity page.
+General contains haptics, app version and source information.
 
 On compact widths, the four areas use a native `TabView`. The app does not
 embed the entire admin UI in a persistent `WKWebView`; it opens the
@@ -543,8 +543,14 @@ paper background. A fine grid spaced 24 points apart sits over the paper in
 both appearances. The welcome screen uses a more visible version of the same grid.
 Forms and Lists hide their system scroll background and apply
 `tesseraeScreenBackground()`, including navigation destinations and selection
-pages. Native grouped rows keep their semantic fills; custom icon-picker tiles
-use the surface and accent-soft tokens. Full-screen photo viewers use a black
+pages. Settings, maintenance and configuration forms use
+`TesseraeSettingsSection` with `tesseraeSettingsLayout()`. Transparent rows,
+section spacing and a rule after each heading separate related controls.
+Reserve a filled surface for the active connection or sync status. Keep
+routine rows self-explanatory. Put field help and sync details in disclosures,
+and show warnings or validation guidance when they apply. Keep
+selection, disclosure, swipe and reorder behavior native. Custom icon-picker
+tiles use the surface and accent-soft tokens. Full-screen photo viewers use a black
 viewing canvas, and device previews preserve the content's original colours.
 
 Brand foreground is for links, selection, and app identity. It has at least
