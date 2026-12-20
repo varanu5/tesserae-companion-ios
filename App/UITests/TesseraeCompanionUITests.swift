@@ -283,6 +283,134 @@ final class TesseraeCompanionUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [restoredLogo], timeout: 3), .completed)
     }
 
+    func testSettingsSummaryAndDestinations() throws {
+        let app = try launchFixtureConnectedApp()
+        app.buttons["root-settings"].firstMatch.tap()
+        let details = app.buttons["local-server-details"]
+        let chooser = app.buttons["choose-connection"]
+        XCTAssertTrue(details.waitForExistence(timeout: 5))
+        XCTAssertTrue(chooser.isHittable)
+        XCTAssertFalse(details.frame.intersects(chooser.frame))
+        XCTAssertGreaterThanOrEqual(chooser.frame.height, 44)
+        XCTAssertFalse(app.buttons["clear-local-activity"].exists)
+        readabilityAttachment(app, "Settings paper overview")
+        details.tap()
+        XCTAssertTrue(app.navigationBars["Server Details"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["unpair-local-server"].exists)
+        readabilityAttachment(app, "Settings server details")
+        app.navigationBars["Server Details"].buttons.firstMatch.tap()
+
+        for (id, title) in [("settings-reminders", "Reminders"), ("settings-health", "Health"),
+                            ("settings-local-activity", "Local Activity"), ("settings-about", "About Tesserae")] {
+            let item = app.buttons[id]
+            XCTAssertTrue(item.waitForExistence(timeout: 4))
+            for _ in 0..<3 where !item.isHittable { app.swipeUp() }
+            item.tap()
+            let bar = app.navigationBars[title]
+            XCTAssertTrue(bar.waitForExistence(timeout: 5))
+            if id == "settings-local-activity" {
+                app.buttons["clear-local-activity"].tap()
+                app.alerts["Clear Local Activity?"].buttons["Cancel"].tap()
+                XCTAssertTrue(bar.exists)
+            }
+            readabilityAttachment(app, "Settings " + title)
+            let retention = app.buttons["personal-data-retention"]
+            if id == "settings-reminders", retention.exists {
+                for _ in 0..<3 where !retention.isHittable { app.swipeUp() }
+                retention.tap()
+                let sheet = app.navigationBars["Retention"]
+                XCTAssertTrue(sheet.waitForExistence(timeout: 4))
+                XCTAssertTrue(app.buttons["1 day"].isEnabled)
+                readabilityAttachment(app, "Settings retention choices")
+                app.buttons["1 day"].tap()
+                XCTAssertTrue(sheet.waitForNonExistence(timeout: 3))
+                XCTAssertTrue(retention.label.contains("1 day"))
+            }
+            bar.buttons.firstMatch.tap()
+        }
+    }
+
+    func testSettingsChineseServerDetails() throws {
+        let app = try makeFixtureApp()
+        app.launchEnvironment.removeValue(forKey: "TESSERAE_USE_IN_MEMORY_CREDENTIALS")
+        app.launchEnvironment["TESSERAE_CLOUD_TEST_NAMESPACE"] = UUID().uuidString
+        app.launchArguments += ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        let local = app.segmentedControls["connection-type"].buttons["自建"]
+        XCTAssertTrue(local.waitForExistence(timeout: 5))
+        local.tap()
+        app.buttons["输入服务器地址"].tap()
+        app.buttons["连接"].tap()
+        let settings = app.buttons["root-settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.tap()
+        let details = app.buttons["local-server-details"]
+        XCTAssertTrue(details.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["choose-connection"].isHittable)
+        readabilityAttachment(app, "Settings Chinese light")
+        details.tap()
+        XCTAssertTrue(app.navigationBars["服务器详情"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["unpair-local-server"].exists)
+        readabilityAttachment(app, "Settings server Chinese light")
+        app.navigationBars["服务器详情"].buttons.firstMatch.tap()
+        app.buttons["choose-connection"].tap()
+        let current = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'saved-connection-'")).firstMatch
+        XCTAssertTrue(current.waitForExistence(timeout: 5))
+        XCTAssertTrue(current.isSelected)
+        readabilityAttachment(app, "Saved connections Chinese light")
+        app.buttons["add-connection"].tap()
+        XCTAssertTrue(app.segmentedControls["connection-type"].waitForExistence(timeout: 4))
+        app.navigationBars["添加连接"].buttons.firstMatch.tap()
+        current.tap()
+        XCTAssertTrue(app.navigationBars["设置"].waitForExistence(timeout: 4))
+
+        for (id, title, sharingNote) in [
+            ("settings-health", "健康", "仅向当前服务器发送所选摘要。"),
+            ("settings-reminders", "提醒事项", "仅向当前服务器发送所选列表中的未完成事项。"),
+        ] {
+            app.buttons[id].tap()
+            let bar = app.navigationBars[title]
+            XCTAssertTrue(bar.waitForExistence(timeout: 4))
+            let info = app.buttons["同步详情"]
+            if app.buttons["personal-data-retention"].exists {
+                XCTAssertTrue(info.isHittable)
+                let privacy = app.staticTexts["服务器只保留最新快照。历史记录和显示屏可能保留旧画面。"]
+                let sharing = app.staticTexts[sharingNote]
+                XCTAssertFalse(sharing.exists)
+                XCTAssertFalse(privacy.exists)
+                readabilityAttachment(app, "Settings Chinese " + title)
+                info.tap()
+                XCTAssertTrue(sharing.waitForExistence(timeout: 3))
+                XCTAssertTrue(privacy.waitForExistence(timeout: 3))
+                readabilityAttachment(app, "Sync details Chinese " + title)
+                info.tap()
+                XCTAssertTrue(sharing.waitForNonExistence(timeout: 3))
+                XCTAssertTrue(privacy.waitForNonExistence(timeout: 3))
+            }
+            bar.buttons.firstMatch.tap()
+        }
+    }
+
+    func testSettingsChineseAccessibilityUsesSeparateActions() {
+        let app = readabilityApp()
+        app.launch()
+        let demo = app.onboardingShortcut("onboarding-demo")
+        XCTAssertTrue(demo.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !demo.isHittable { app.swipeUp() }
+        demo.tap()
+        let settings = app.buttons["root-settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.tap()
+        let server = app.buttons["local-server-details"]
+        let chooser = app.buttons["choose-connection"]
+        XCTAssertTrue(server.waitForExistence(timeout: 5))
+        XCTAssertTrue(chooser.isHittable)
+        XCTAssertGreaterThanOrEqual(chooser.frame.minY, server.frame.maxY)
+        readabilityAttachment(app, "Settings Chinese dark accessibility")
+        chooser.tap()
+        XCTAssertTrue(app.segmentedControls["connection-type"].waitForExistence(timeout: 5))
+    }
+
     func testNearbyLayoutsMatchFromWelcomeAndSettings() throws {
         let app = try makeFixtureApp()
         app.launchEnvironment["TESSERAE_UI_TEST_COLOR_SCHEME"] = "dark"
@@ -2135,6 +2263,9 @@ final class TesseraeCompanionUITests: XCTestCase {
         XCTAssertTrue(
             app.staticTexts["Data & Privacy"].waitForExistence(timeout: 2)
         )
+        XCTAssertFalse(app.buttons["clear-local-activity"].exists)
+        app.buttons["settings-local-activity"].tap()
+        XCTAssertTrue(app.navigationBars["Local Activity"].waitForExistence(timeout: 3))
         let clearLocalActivityButton = app.buttons["clear-local-activity"]
         XCTAssertTrue(clearLocalActivityButton.waitForExistence(timeout: 2))
         XCTAssertTrue(clearLocalActivityButton.isHittable)
@@ -2143,6 +2274,7 @@ final class TesseraeCompanionUITests: XCTestCase {
         let confirmation = app.alerts["Clear Local Activity?"]
         XCTAssertTrue(confirmation.waitForExistence(timeout: 2))
         confirmation.buttons["Clear Local Activity"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 4))
         app.buttons["Done"].tap()
 
         XCTAssertFalse(

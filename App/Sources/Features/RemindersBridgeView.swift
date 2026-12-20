@@ -12,7 +12,8 @@ struct RemindersBridgeView: View {
         Form {
             if appModel.supportsRemindersPersonalData {
                 syncStatusSection
-                PersonalDataRetentionSection(
+                if bridgeModel.authorizationState == .fullAccess { listsSection }
+                PersonalDataSyncSettings(
                     selection: Binding(
                         get: { bridgeModel.retention },
                         set: { bridgeModel.setRetention($0) }
@@ -20,93 +21,30 @@ struct RemindersBridgeView: View {
                     maximumTTLSeconds: appModel.personalDataMaximumTTLSeconds,
                     allowsNever: appModel.supportsPersonalDataRetention,
                     isBusy: bridgeModel.isBusy
-                )
-
-                Section {
+                ) {
                     authorizationContent
-                    Link(
-                        destination: URL(string: UIApplication.openSettingsURLString)!
-                    ) {
-                        Label("Open in iOS Settings", systemImage: "gearshape")
-                    }
-                } header: {
-                    Text("Reminders Access")
-                } footer: {
-                    Text(
-                        "Only incomplete reminders from selected lists are shared. Notes, URLs, alarms, and locations stay on this device."
-                    )
-                }
-
-                if bridgeModel.authorizationState == .fullAccess {
-                    Section {
-                        ForEach(bridgeModel.lists) { list in
-                            Toggle(
-                                isOn: Binding(
-                                    get: {
-                                        bridgeModel.selectedListIDs.contains(list.id)
-                                    },
-                                    set: { _ in
-                                        bridgeModel.toggleList(list.id)
-                                    }
-                                )
-                            ) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(list.title)
-                                    if let itemCount = bridgeModel.listItemCounts[list.id] {
-                                        Text(
-                                            String.localizedStringWithFormat(
-                                                String(localized: "%lld items"),
-                                                itemCount
-                                            )
-                                        )
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                            .disabled(bridgeModel.isBusy)
-                        }
-                        ForEach(
-                            bridgeModel.unavailableSelectedLists
-                        ) { list in
-                            Button {
-                                bridgeModel.removeUnavailableList(list.id)
-                            } label: {
-                                HStack {
-                                    Label(
-                                        "\(list.title) is no longer available",
-                                        systemImage: "exclamationmark.triangle.fill"
-                                    )
-                                    Spacer()
-                                    Text("Remove")
-                                }
-                                .foregroundStyle(TesseraeTheme.warning)
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(bridgeModel.isBusy)
-                        }
-                    } header: {
-                        Text("Share")
-                    } footer: {
-                        Text("Choose up to 20 lists.")
-                    }
                 }
 
                 if bridgeModel.isEnabled || bridgeModel.sourceStatus != nil {
                     syncManagementSection
                 }
             } else {
-                Section {
+                TesseraeSettingsSection {
                     Label(
-                        "The connected server does not support Apple Reminders yet.",
+                        "This server doesn’t support Reminders.",
                         systemImage: "server.rack"
                     )
                     .foregroundStyle(.secondary)
                 }
             }
         }
-        .scrollContentBackground(.hidden)
+        .tesseraeSettingsLayout()
         .tesseraeScreenBackground()
+        .safeAreaInset(edge: .bottom) {
+            if appModel.supportsRemindersPersonalData, needsConfirmation, let action = primarySyncAction {
+                PersonalDataActionButton(action: action)
+            }
+        }
         .navigationTitle("Reminders")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: appModel.activeStorageID) {
@@ -118,27 +56,61 @@ struct RemindersBridgeView: View {
         }
     }
 
+    private var listsSection: some View {
+        TesseraeSettingsSection {
+            ForEach(bridgeModel.lists) { list in
+                Toggle(isOn: Binding(
+                    get: { bridgeModel.selectedListIDs.contains(list.id) },
+                    set: { _ in bridgeModel.toggleList(list.id) }
+                )) {
+                    LabeledContent {
+                        if let count = bridgeModel.listItemCounts[list.id] {
+                            Text(String.localizedStringWithFormat(String(localized: "%lld items"), count))
+                                .font(.subheadline)
+                        }
+                    } label: {
+                        Text(list.title)
+                    }
+                }
+                .toggleStyle(TesseraeSettingsSelectionStyle())
+                .disabled(bridgeModel.isBusy)
+            }
+            ForEach(bridgeModel.unavailableSelectedLists) { list in
+                Button {
+                    bridgeModel.removeUnavailableList(list.id)
+                } label: {
+                    HStack {
+                        Label("\(list.title) is no longer available", systemImage: "exclamationmark.triangle.fill")
+                        Spacer()
+                        Text("Remove")
+                    }
+                    .foregroundStyle(TesseraeTheme.warning)
+                }
+                .buttonStyle(.plain)
+                .disabled(bridgeModel.isBusy)
+            }
+        } header: {
+            Text("Shared Lists")
+            Text(verbatim: "\(bridgeModel.selectedListIDs.count) / \(ReminderSnapshotFactory.maximumListCount)")
+                .monospacedDigit()
+        }
+    }
+
+    private var needsConfirmation: Bool {
+        !bridgeModel.isEnabled || bridgeModel.hasPendingSelectionChanges
+    }
+
     private var syncStatusSection: some View {
-        Section {
+        TesseraeSettingsSection {
             PersonalDataSyncStatusView(
                 state: syncState,
                 sourceStatus: bridgeModel.sourceStatus,
                 summary: remindersSyncSummary,
-                feedbackMessage: syncFeedbackMessage
-            )
-
-            if let action = primarySyncAction {
-                Button {
-                    Task { await action.perform() }
-                } label: {
-                    Label(action.title, systemImage: action.systemImage)
-                }
-            }
-        } header: {
-            Text("Sync Status")
-        } footer: {
-            Text(
-                "Tesserae checks selected lists when the app becomes active and after Reminders changes. Unchanged content is not uploaded. Sync Now always uploads."
+                feedbackMessage: syncFeedbackMessage,
+                syncNote: "Checks on app open and after edits. Only Sync Now uploads unchanged lists.",
+                sharingNote: "Only incomplete reminders from selected lists are sent to this server.",
+                privacyNote: "Notes, links, alarms and locations stay on this device.",
+                action: needsConfirmation ? nil : primarySyncAction
             )
         }
     }
@@ -232,20 +204,27 @@ struct RemindersBridgeView: View {
                 }
             }
             .disabled(bridgeModel.isBusy)
-        case .denied:
-            Label(
-                "Reminders access is off. Enable full access in iOS Settings to choose lists.",
-                systemImage: "hand.raised.fill"
-            )
-            .foregroundStyle(.secondary)
-        case .fullAccess:
-            Label("Full access allowed", systemImage: "checkmark.shield.fill")
-                .foregroundStyle(.secondary)
+        case .denied, .fullAccess:
+            Link(destination: URL(string: UIApplication.openSettingsURLString)!) {
+                HStack {
+                    TesseraeSettingsLabel(
+                        title: "Reminders Access",
+                        symbol: bridgeModel.authorizationState == .denied ? "hand.raised" : "checkmark.shield",
+                        value: bridgeModel.authorizationState == .denied
+                            ? String(localized: "Allow Full Access") : String(localized: "Full access allowed")
+                    )
+                    Image(systemName: "arrow.up.right")
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(Color.primary)
+            }
+            .accessibilityHint("Open in iOS Settings")
         }
     }
 
     private var syncManagementSection: some View {
-        Section {
+        TesseraeSettingsSection {
             syncManagementControls
         } header: {
             Text("Manage Sync")

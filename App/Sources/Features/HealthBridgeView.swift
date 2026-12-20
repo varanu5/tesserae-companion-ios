@@ -16,25 +16,40 @@ struct HealthBridgeView: View {
                 unavailableSection
             } else {
                 syncStatusSection
-                PersonalDataRetentionSection(
+                selectionSection
+                PersonalDataSyncSettings(
                     selection: Binding(
                         get: { bridgeModel.retention },
                         set: { bridgeModel.setRetention($0) }
                     ),
                     maximumTTLSeconds: appModel.personalDataMaximumTTLSeconds,
                     allowsNever: appModel.supportsPersonalDataRetention,
-                    isBusy: bridgeModel.isBusy
-                )
-                authorizationSection
-                selectionSection
+                    isBusy: bridgeModel.isBusy,
+                    warning: bridgeModel.isEnabled && bridgeModel.selectedSections.isEmpty
+                        ? "Nothing selected. Stop sync to delete the server snapshot." : nil
+                ) {
+                    if bridgeModel.authorizationState == .reviewed { manageAccessButton }
+                }
                 if bridgeModel.isEnabled || bridgeModel.sourceStatus != nil {
                     syncManagementSection
                 }
-                retentionSection
             }
         }
-        .scrollContentBackground(.hidden)
+        .tesseraeSettingsLayout()
         .tesseraeScreenBackground()
+        .safeAreaInset(edge: .bottom) {
+            if appModel.supportsHealthSummaryPersonalData {
+                if bridgeModel.authorizationState == .reviewRequired {
+                    PersonalDataActionButton(action: PersonalDataSyncAction(
+                        title: "Continue to Health", systemImage: "checkmark.shield",
+                        perform: { await bridgeModel.requestAccess() }
+                    ))
+                    .disabled(bridgeModel.isBusy || bridgeModel.selectedSections.isEmpty)
+                } else if needsConfirmation, let action = primarySyncAction {
+                    PersonalDataActionButton(action: action)
+                }
+            }
+        }
         .navigationTitle("Health")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: appModel.activeStorageID) {
@@ -43,7 +58,7 @@ struct HealthBridgeView: View {
     }
 
     private var selectionSection: some View {
-        Section {
+        TesseraeSettingsSection {
             sectionToggle(
                 .activity,
                 title: "Activity",
@@ -61,94 +76,39 @@ struct HealthBridgeView: View {
             )
         } header: {
             Text("Share")
-        } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                if bridgeModel.isEnabled && bridgeModel.selectedSections.isEmpty {
-                    Text("Nothing selected. Stop sync to delete the server snapshot.")
-                } else if bridgeModel.hasPendingSelectionChanges {
-                    Text("Sync to apply these changes.")
-                }
-                Text(
-                    "Never includes routes, location, heart rate, raw samples, identifiers, device details, notes, or metadata."
-                )
-            }
         }
     }
 
-    private var authorizationSection: some View {
-        Section {
-            switch bridgeModel.authorizationState {
-            case .unavailable:
-                Label("Health is unavailable", systemImage: "heart.slash")
-            case .reviewRequired:
-                Button {
-                    Task { await bridgeModel.requestAccess() }
-                } label: {
-                    busyLabel(
-                        title: "Continue to Health",
-                        systemImage: "checkmark.shield"
-                    )
-                }
-                .disabled(
-                    bridgeModel.isBusy || bridgeModel.selectedSections.isEmpty
-                )
-            case .reviewed:
-                Label(
-                    "Health access reviewed",
-                    systemImage: "checkmark.shield.fill"
-                )
-                .foregroundStyle(.secondary)
-                Button {
-                    healthAccessInstructionsPresented = true
-                } label: {
-                    Label(
-                        "Manage Health Access",
-                        systemImage: "heart.text.clipboard"
-                    )
-                }
-                .alert(
-                    "Manage Health Access",
-                    isPresented: $healthAccessInstructionsPresented
-                ) {
-                    Button("Open Health App") {
-                        if let url = URL(string: "x-apple-health://") {
-                            openURL(url)
-                        }
-                    }
-                    Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text(
-                        "Open Health, tap your profile picture, then Apps, then Tesserae."
-                    )
-                }
-            }
-        } header: {
-            Text("Health Access")
-        } footer: {
-            Text("Permissions remain under your control in Health.")
+    private var manageAccessButton: some View {
+        Button("Manage Health Access", systemImage: "heart.text.clipboard") {
+            healthAccessInstructionsPresented = true
         }
+        .alert("Manage Health Access", isPresented: $healthAccessInstructionsPresented) {
+            Button("Open Health App") {
+                if let url = URL(string: "x-apple-health://") { openURL(url) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Open Health, tap your profile picture, then Apps, then Tesserae.")
+        }
+    }
+
+    private var needsConfirmation: Bool {
+        !bridgeModel.isEnabled || bridgeModel.hasPendingSelectionChanges
     }
 
     private var syncStatusSection: some View {
-        Section {
+        TesseraeSettingsSection {
             PersonalDataSyncStatusView(
                 state: syncState,
                 sourceStatus: bridgeModel.sourceStatus,
                 summary: healthSyncSummary,
-                feedbackMessage: syncFeedbackMessage
+                feedbackMessage: syncFeedbackMessage,
+                syncNote: "Checks on app open. Background updates depend on iOS.",
+                sharingNote: "Only selected summaries are sent to this server.",
+                privacyNote: "Excludes routes, location, heart rate, raw samples, identifiers, device details, notes and metadata.",
+                action: needsConfirmation ? nil : primarySyncAction
             )
-
-            if let action = primarySyncAction {
-                Button {
-                    Task { await action.perform() }
-                } label: {
-                    Label(action.title, systemImage: action.systemImage)
-                }
-            }
-        } header: {
-            Text("Sync Status")
-        } footer: {
-            Text("Checks when the app becomes active. Background updates are best effort.")
         }
     }
 
@@ -236,18 +196,8 @@ struct HealthBridgeView: View {
         )
     }
 
-    private var retentionSection: some View {
-        Section {
-            Text(
-                "The server keeps only the latest snapshot for the selected retention period. Rendered values may remain in History or on a display until replaced."
-            )
-        } header: {
-            Text("Privacy")
-        }
-    }
-
     private var syncManagementSection: some View {
-        Section {
+        TesseraeSettingsSection {
             if bridgeModel.isEnabled {
                 deleteSnapshotButton(
                     title: "Stop Sync and Delete Snapshot",
@@ -267,9 +217,9 @@ struct HealthBridgeView: View {
     }
 
     private var unsupportedSection: some View {
-        Section {
+        TesseraeSettingsSection {
             Label(
-                "The connected server does not support Health summaries.",
+                "This server doesn’t support Health summaries.",
                 systemImage: "server.rack"
             )
             .foregroundStyle(.secondary)
@@ -277,9 +227,9 @@ struct HealthBridgeView: View {
     }
 
     private var unavailableSection: some View {
-        Section {
+        TesseraeSettingsSection {
             Label(
-                "Health data is unavailable. Use a physical device to configure access.",
+                "Set up Health on an iPhone.",
                 systemImage: "heart.slash"
             )
             .foregroundStyle(.secondary)
@@ -299,11 +249,15 @@ struct HealthBridgeView: View {
         ) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if bridgeModel.selectedSections.contains(section) {
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
+        .accessibilityHint(subtitle)
+        .disabled(bridgeModel.isBusy)
     }
 
     private func deleteSnapshotButton(
@@ -471,33 +425,6 @@ enum PersonalDataSyncState: Equatable {
         }
     }
 
-    var message: String {
-        switch self {
-        case .unsupported:
-            String(localized: "Update the connected Tesserae server to use this source.")
-        case .unavailable:
-            String(localized: "This source is not available on this device.")
-        case .needsAccess:
-            String(localized: "Review access below to continue syncing.")
-        case .off:
-            String(localized: "No new data is being sent to this Tesserae server.")
-        case .syncing:
-            String(localized: "Preparing and sending the latest selected data.")
-        case .changesPending:
-            String(localized: "Sync to update the server snapshot with your current selection.")
-        case .waitingForFirstSync:
-            String(localized: "Complete the first sync to create a server snapshot.")
-        case .fresh:
-            String(localized: "The latest server snapshot is ready.")
-        case .stale:
-            String(localized: "Sync now to refresh the server snapshot.")
-        case .expired:
-            String(localized: "Widgets can no longer use this snapshot.")
-        case .failed:
-            String(localized: "The latest sync did not complete.")
-        }
-    }
-
     var symbolName: String {
         switch self {
         case .unsupported: "server.rack"
@@ -525,66 +452,88 @@ enum PersonalDataSyncState: Equatable {
     }
 }
 
-/// Native settings rows shared by the Health and Reminders pages.
+struct PersonalDataActionButton: View {
+    let action: PersonalDataSyncAction
+
+    var body: some View {
+        Button {
+            Task { await action.perform() }
+        } label: {
+            Label(action.title, systemImage: action.systemImage)
+                .frame(maxWidth: .infinity)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .tesseraeSettingsPrimaryButton()
+    }
+}
+
 struct PersonalDataSyncStatusView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let state: PersonalDataSyncState
     let sourceStatus: PersonalDataSourceStatus?
     let summary: String?
     let feedbackMessage: String?
+    let syncNote: LocalizedStringKey
+    let sharingNote: LocalizedStringKey
+    let privacyNote: LocalizedStringKey
+    let action: PersonalDataSyncAction?
 
     var body: some View {
-        Group {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 12))
+        layout {
             Label {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(state.title)
-                    if let detailMessage {
-                        Text(detailMessage)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(state.title).font(.headline)
+                    Group {
+                        if let feedbackMessage {
+                            Text(feedbackMessage)
+                        } else if let sourceStatus, state == .fresh || state == .stale {
+                            Text("Last synced \(sourceStatus.generatedAt, style: .relative)")
+                        }
                     }
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 }
+                .fixedSize(horizontal: false, vertical: true)
             } icon: {
                 Image(systemName: state.symbolName)
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(state.tint)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("personal-data-sync-status")
 
+            if let action {
+                Button(action.title) { Task { await action.perform() } }
+                    .font(.subheadline.weight(.medium))
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
+            }
+        }
+        .tesseraeCard()
+
+        DisclosureGroup("Sync Details") {
             if let sourceStatus {
-                LabeledContent {
-                    Text(sourceStatus.generatedAt, style: .relative)
-                        .foregroundStyle(.secondary)
-                } label: {
-                    Label("Last synced", systemImage: "clock")
-                }
-
-                LabeledContent {
-                    expirationText(sourceStatus)
-                        .foregroundStyle(.secondary)
-                } label: {
-                    Label("Expires", systemImage: "hourglass")
-                }
+                LabeledContent("Last synced") { Text(sourceStatus.generatedAt, style: .relative) }
+                LabeledContent("Expires") { expirationText(sourceStatus) }
             }
-
             if let summary {
-                LabeledContent {
-                    Text(summary)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.trailing)
-                } label: {
-                    Label("Included", systemImage: "chart.bar.doc.horizontal")
-                }
+                LabeledContent("Included", value: summary)
             }
+            VStack(alignment: .leading, spacing: 8) {
+                Text(syncNote)
+                Text(sharingNote)
+                Text(privacyNote)
+                Text("The server keeps only the latest snapshot. History and displays may retain older images.")
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
         }
-    }
-
-    private var detailMessage: String? {
-        if let feedbackMessage {
-            return feedbackMessage
-        }
-        return state == .fresh ? nil : state.message
     }
 
     @ViewBuilder
@@ -603,44 +552,94 @@ struct PersonalDataSyncStatusView: View {
     }
 }
 
-struct PersonalDataRetentionSection: View {
+struct PersonalDataSyncSettings<Access: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var choosingRetention = false
     @Binding var selection: PersonalDataRetention
     let maximumTTLSeconds: Int?
     let allowsNever: Bool
     let isBusy: Bool
+    var warning: LocalizedStringKey? = nil
+    @ViewBuilder let access: () -> Access
 
     var body: some View {
-        Section {
-            Picker("Retention", selection: $selection) {
-                ForEach(PersonalDataRetention.allCases, id: \.self) { period in
-                    Text(period.title)
-                        .tag(period)
-                        .disabled(!period.isSupported(
-                            maximumTTLSeconds: maximumTTLSeconds,
-                            allowsNever: allowsNever
-                        ))
+        TesseraeSettingsSection {
+            Button {
+                choosingRetention = true
+            } label: {
+                HStack {
+                    TesseraeSettingsLabel(title: "Retention", symbol: "clock", value: String(localized: selection.title))
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                 }
+                .foregroundStyle(Color.primary)
             }
             .disabled(isBusy)
             .accessibilityIdentifier("personal-data-retention")
+            .sheet(isPresented: $choosingRetention) { retentionChoices }
+            access()
         } header: {
-            Text("Keep Synced Data")
+            Text("Sync Settings")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Counted from the last sync. Sync to apply changes to all widgets using this source.")
                 if selection == .never {
-                    Text("Keeps the latest snapshot until you replace it or stop sync and delete it.")
+                    Text("Kept on the server until replaced or deleted.")
                 }
-                if !allowsNever {
-                    Text("Update the Tesserae server to enable longer retention and Never.")
+                if let warning { Text(warning) }
+            }
+        }
+    }
+
+    private var retentionChoices: some View {
+        NavigationStack {
+            List {
+                TesseraeSettingsSection {
+                    ForEach(PersonalDataRetention.allCases, id: \.self) { period in
+                        Button {
+                            selection = period
+                            choosingRetention = false
+                        } label: {
+                            HStack {
+                                Text(String(localized: period.title))
+                                    .foregroundStyle(Color.primary)
+                                Spacer()
+                                if period == selection {
+                                    Image(systemName: "checkmark").accessibilityHidden(true)
+                                }
+                            }
+                        }
+                        .accessibilityAddTraits(period == selection ? .isSelected : [])
+                        .disabled(isBusy || !period.isSupported(
+                            maximumTTLSeconds: maximumTTLSeconds,
+                            allowsNever: allowsNever
+                        ))
+                    }
+                } footer: {
+                    Text("Counted from the last sync. Changes apply at the next sync.")
+                    if !allowsNever {
+                        Text("Update the Tesserae server to enable longer retention and Never.")
+                    }
+                }
+            }
+            .tesseraeSettingsLayout()
+            .tesseraeScreenBackground()
+            .navigationTitle("Retention")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", systemImage: "xmark") { choosingRetention = false }
+                        .labelStyle(.iconOnly)
                 }
             }
         }
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(472), .large])
     }
 }
 
 private extension PersonalDataRetention {
-    var title: LocalizedStringKey {
+    var title: String.LocalizationValue {
         switch self {
         case .oneDay: "1 day"
         case .twoDays: "2 days (default)"

@@ -198,13 +198,11 @@
 "Disconnect" = "断开连接";
 "Unpair" = "解除配对";
 "Unpair This Server?" = "解除与此服务器的配对？";
-"This device will need a new pairing code to connect to this server again." = "此设备再次连接此服务器时，需要使用新的配对码。";
 "Local Storage" = "本地存储";
 "Clear Local Activity" = "清除本地活动记录";
 "Clearing Local Activity…" = "正在清除本地活动记录…";
 "Clear Local Activity?" = "要清除本地活动记录吗？";
 "Local Activity was cleared." = "本地活动记录已清除。";
-"This clears the Activity list for this Tesserae instance and hides existing server History on this device. Server History remains available in Tesserae." = "这会清空此 Tesserae 实例在本机的活动列表，并在此设备上隐藏现有的服务器历史记录。服务器历史记录仍可在 Tesserae 中查看。";
 "Product" = "产品";
 "Official Tesserae iOS app" = "Tesserae 官方 iOS App";
 "App Version" = "App 版本";
@@ -282,13 +280,9 @@
 "Activity Actions" = "活动操作";
 "Clear Activity on This Device…" = "清除此设备上的活动记录…";
 "Reminders Access" = "提醒事项权限";
-"Only incomplete reminders from selected lists are shared. Notes, URLs, alarms, and locations stay on this device." = "只共享所选列表中的未完成事项；备注、URL、提醒和位置会留在此设备上。";
 "Lists" = "列表";
-"Choose up to 20 lists." = "最多选择 20 个列表。";
 "Sync" = "同步";
 "Tesserae syncs while this app is active. Use Sync Now if needed." = "此 App 活跃时，Tesserae 会自动同步；需要时也可以手动同步。";
-"Tesserae checks selected lists when the app becomes active and after Reminders changes. Unchanged content is not uploaded. Sync Now always uploads." = "App 进入前台或提醒事项发生变化后，Tesserae 会检查所选列表。内容未变化时不会上传；“立即同步”始终会上传。";
-"The connected server does not support Apple Reminders yet." = "当前连接的服务器尚不支持 Apple 提醒事项。";
 "Stop Reminders Sync?" = "要停止提醒事项同步吗？";
 "Stop Sync and Delete Snapshot" = "停止同步并删除快照";
 "Selected lists stay on this device. Tesserae deletes the latest snapshot now; rendered History thumbnails expire normally." = "所选列表会保留在此设备上。Tesserae 会立即删除最新快照；已渲染的历史缩略图仍按正常期限过期。";
@@ -300,7 +294,6 @@
 "%lld items" = "%lld 项";
 "Requesting Access…" = "正在请求访问权限…";
 "Allow Reminders Access" = "允许访问提醒事项";
-"Reminders access is off. Enable full access in iOS Settings to choose lists." = "提醒事项访问权限已关闭。请在 iOS 设置中允许完全访问，以选择列表。";
 "Open iOS Settings" = "打开 iOS 设置";
 "Full access allowed" = "已允许完全访问";
 "Sync Now" = "立即同步";
@@ -367,7 +360,6 @@
 "Manage Health Access" = "管理健康权限";
 "Open Health App" = "打开“健康”App";
 "Open Health, tap your profile picture, then Apps, then Tesserae." = "打开“健康”，轻点右上角的头像，然后依次选择“App”和“Tesserae”。";
-"Permissions remain under your control in Health." = "健康数据权限始终由你在“健康”中管理。";
 "%lld days" = "%lld 天";
 "%lld nights" = "%lld 晚";
 "%lld workouts" = "%lld 次训练";
@@ -390,17 +382,6 @@
 "Needs refresh" = "需要刷新";
 "Snapshot expired" = "快照已过期";
 "Sync failed" = "同步失败";
-"Update the connected Tesserae server to use this source." = "请更新当前连接的 Tesserae 服务器以使用此数据源。";
-"This source is not available on this device." = "此设备无法使用该数据源。";
-"Review access below to continue syncing." = "请在下方检查授权后继续同步。";
-"No new data is being sent to this Tesserae server." = "当前不会向此 Tesserae 服务器发送新数据。";
-"Preparing and sending the latest selected data." = "正在准备并发送最新的所选数据。";
-"Sync to update the server snapshot with your current selection." = "请同步以使用当前选择更新服务器快照。";
-"Complete the first sync to create a server snapshot." = "完成首次同步后将创建服务器快照。";
-"The latest server snapshot is ready." = "最新服务器快照已就绪。";
-"Sync now to refresh the server snapshot." = "请立即同步以刷新服务器快照。";
-"Widgets can no longer use this snapshot." = "小组件已无法继续使用此快照。";
-"The latest sync did not complete." = "最近一次同步未完成。";
 "The latest refresh did not complete. The existing server snapshot is still available." = "最近一次刷新未完成；服务器上的现有快照仍可使用。";
 "Last synced" = "上次同步";
 "Expires" = "到期时间";
@@ -410,7 +391,6 @@
 "Expires %@" = "将于 %@ 过期";
 "Manage Sync" = "管理同步";
 "Apply Changes and Sync" = "应用更改并同步";
-"Checks when the app becomes active. Background updates are best effort." = "App 进入前台时会检查更新；后台更新由系统尽力执行。";
 
 /* On-device photo framing */
 "Auto Frame" = "自动构图";
@@ -460,11 +440,8 @@
 "30 days" = "30 天";
 "90 days" = "90 天";
 "Never" = "永不过期";
-"Counted from the last sync. Sync to apply changes to all widgets using this source." = "从最后一次同步起计算。同步后，设置将应用到使用此数据源的所有小组件。";
-"Keeps the latest snapshot until you replace it or stop sync and delete it." = "保留最新快照，直到下次同步替换，或停止同步并删除。";
 "Update the Tesserae server to enable longer retention and Never." = "更新 Tesserae 服务器后可使用更长保留时间和“永不过期”。";
 "Update the server or choose a supported retention period." = "请更新服务器，或选择服务器支持的保留时长。";
-"The server keeps only the latest snapshot for the selected retention period. Rendered values may remain in History or on a display until replaced." = "服务器按所选时长仅保留最新快照。已渲染的内容可能保留在历史记录或屏幕上，直到被替换。";
 
 /* PicPak Bluetooth maintenance */
 "Refresh Speed" = "刷新速度";
@@ -1158,7 +1135,7 @@
 "Renders Toward Limit" = "计入额度的渲染";
 "Total Renders" = "总渲染次数";
 "Web Render Time" = "网页仪表盘渲染时长";
-"Daily limits reset at midnight UTC. Total renders also include automatic display renders." = "每日额度在 UTC 00:00 重置。总渲染次数也包含显示屏自动触发的渲染。";
+"Resets at 00:00 UTC. Totals include automatic renders." = "每日 UTC 00:00 重置。总次数含自动渲染。";
 "Updating Usage…" = "正在更新用量…";
 "Refresh Usage" = "刷新用量";
 "Less than %@" = "小于 %@";
@@ -1450,3 +1427,45 @@
 "No Available Displays" = "没有可用的显示屏";
 "No displays can receive this Dashboard." = "没有可接收此仪表盘的显示屏。";
 "This assigns the Dashboard to the selected displays. They can collect the new frame on their next wake." = "所选屏幕将改用这个仪表盘，并可在下次唤醒时获取新画面。";
+
+// Settings and connection details
+"General" = "通用";
+"Switch" = "切换";
+"Show connection details" = "查看连接详情";
+"About Tesserae" = "关于 Tesserae";
+"Local Activity" = "本机活动";
+"Server Information" = "服务器信息";
+"Keep this pairing so you can reconnect later." = "保留配对，下次可直接连接。";
+"You’ll need a new pairing code to connect again." = "再次连接时需要新的配对码。";
+"Manage" = "管理";
+"Sync Settings" = "同步设置";
+"Sync Details" = "同步详情";
+"Shared Lists" = "共享清单";
+"Add Connection" = "添加连接";
+"Share" = "共享内容";
+"Health Access" = "健康权限";
+"Sleep" = "睡眠";
+"Workouts" = "体能训练";
+"Steps, distance, Move, Exercise, and Stand" = "步数、距离、活动能量、锻炼和站立时间";
+"Bedtime, wake time, duration, and stages" = "就寝、起床、时长和睡眠阶段";
+"Type, time, duration, and supported totals" = "训练类型、时间、时长和支持的汇总数据";
+"Nothing selected. Stop sync to delete the server snapshot." = "未选择任何内容。停止同步即可删除服务器上的快照。";
+"Continue to Health" = "前往「健康」授权";
+"Privacy" = "隐私";
+"Back" = "返回";
+
+// Settings, selections and confirmations
+"Clears local activity for this connection. Server history is hidden here and kept on the server." = "清除当前连接的本机活动。服务器历史仅在本机隐藏。";
+"Only selected summaries are sent to this server." = "仅向当前服务器发送所选摘要。";
+"Checks on app open. Background updates depend on iOS." = "打开 App 时检查更新，后台更新由 iOS 调度。";
+"Excludes routes, location, heart rate, raw samples, identifiers, device details, notes and metadata." = "不包含路线、位置、心率、原始样本、标识符、设备详情、备注或元数据。";
+"The server keeps only the latest snapshot. History and displays may retain older images." = "服务器只保留最新快照。历史记录和显示屏可能保留旧画面。";
+"Kept on the server until replaced or deleted." = "保留在服务器上，直至被替换或删除。";
+"Counted from the last sync. Changes apply at the next sync." = "从上次同步起算，下次同步生效。";
+"This server doesn’t support Health summaries." = "此服务器不支持健康摘要。";
+"Set up Health on an iPhone." = "请在 iPhone 上设置健康权限。";
+"This server doesn’t support Reminders." = "此服务器不支持提醒事项。";
+"Only incomplete reminders from selected lists are sent to this server." = "仅向当前服务器发送所选列表中的未完成事项。";
+"Checks on app open and after edits. Only Sync Now uploads unchanged lists." = "打开 App 或修改提醒事项时检查更新。仅「立即同步」会上传未变更的列表。";
+"Notes, links, alarms and locations stay on this device." = "备注、链接、闹钟和位置仅保留在本机。";
+"Allow Full Access" = "允许完全访问";

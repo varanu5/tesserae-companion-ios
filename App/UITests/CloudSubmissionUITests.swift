@@ -614,20 +614,11 @@ import XCTest
         XCTAssertTrue(app.navigationBars["Tesserae Connections"].waitForExistence(timeout: 5))
     }
 
-    private func openSavedConnections(_ app: XCUIApplication) {
-        let saved = app.buttons["open-saved-connections"]
-        XCTAssertTrue(saved.waitForExistence(timeout: 5))
-        reveal(saved, in: app)
-        saved.tap()
-        XCTAssertTrue(app.navigationBars["Saved Workspaces"].waitForExistence(timeout: 5))
-    }
-
     func testSameDeviceIDsAccountSwitchHidesSavedResults() async throws {
         let app = launch()
         XCTAssertTrue(app.buttons["cloud-device-a3_land"].waitForExistence(timeout: 15))
         if !app.descendants(matching: .any)["cloud-current-tenant"].firstMatch.label.contains("A3 Studio B") {
             chooseConnection(app)
-            openSavedConnections(app)
             let savedB = app.buttons.matching(NSPredicate(format:
                 "identifier BEGINSWITH 'saved-connection-' AND label CONTAINS 'A3 Studio B'")).firstMatch
             if savedB.exists {
@@ -648,7 +639,6 @@ import XCTest
         XCTAssertFalse(app.images["cloud-submitted-photo"].exists)
         capture(app, "A3-account-b-cannot-see-a-results")
         app.tabBars.buttons["Displays"].tap(); chooseConnection(app)
-        openSavedConnections(app)
         let saved = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'saved-connection-' AND label CONTAINS 'A3 Studio A'")).firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 5)); reveal(saved, in: app); saved.tap()
         XCTAssertTrue(app.buttons["cloud-device-a3_land"].waitForExistence(timeout: 15))

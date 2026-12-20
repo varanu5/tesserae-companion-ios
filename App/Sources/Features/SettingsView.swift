@@ -2,111 +2,88 @@ import SwiftUI
 import TesseraeKit
 
 struct SettingsView: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var model
-    @Environment(ConnectionHost.self) private var connectionHost
-    @Environment(RemindersBridgeModel.self) private var remindersBridgeModel
-    @Environment(HealthBridgeModel.self) private var healthBridgeModel
-    @State private var clearActivityConfirmationPresented = false
+    @Environment(ConnectionHost.self) private var host
+    @Environment(SetupNetworkStore.self) private var networks
+    @Environment(RemindersBridgeModel.self) private var reminders
+    @Environment(HealthBridgeModel.self) private var health
     @State private var hapticFeedbackEnabled = TesseraeHapticSettings.isEnabled
     @State private var serversPresented = false
+    @State private var detailsPresented = false
+    @State private var loadedNetworks = false
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Connection") {
-                    if let cloud = connectionHost.cloud {
-                        NavigationLink {
-                            CloudAccountSettings(model: cloud) { serversPresented = true }
-                        } label: {
-                            Label {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Cloud Account")
-                                    if let workspace = cloud.snapshot?.account.tenant.name {
-                                        Text(workspace)
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                            } icon: {
-                                Image(systemName: "person.crop.circle")
-                            }
-                        }
-                        .accessibilityIdentifier("cloud-account-settings")
-                    } else if let instance = model.activeInstance {
-                        NavigationLink {
-                            ServerDetailsView()
-                        } label: {
-                            let layout = dynamicTypeSize.isAccessibilitySize
-                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                                : AnyLayout(HStackLayout(spacing: 12))
-                            layout {
-                                Label(
-                                    serverSummaryTitle(instanceName: instance.name),
-                                    systemImage: model.connectionMode == .demo ? "shippingbox" : "server.rack"
-                                )
-                                .fixedSize(horizontal: false, vertical: true)
-                                if !dynamicTypeSize.isAccessibilitySize { Spacer() }
-                                Text(serverSummaryValue)
-                                    .foregroundStyle(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                        .accessibilityIdentifier("local-server-details")
-                    }
-                    Button("Choose Connection", systemImage: "arrow.triangle.swap") {
-                        serversPresented = true
-                    }
-                    .accessibilityIdentifier("choose-connection")
-                }
+                connection
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
 
-                Section("Displays") {
-                    if connectionHost.cloud != nil || model.connectionMode != .demo {
+                TesseraeSettingsSection("Displays") {
+                    if host.cloud != nil || model.connectionMode != .demo {
                         NavigationLink {
                             NearbyDisplaysView()
                         } label: {
-                            Label(
-                                "Nearby Setup & Maintenance",
-                                systemImage: "dot.radiowaves.left.and.right"
+                            TesseraeSettingsLabel(
+                                title: "Nearby Setup & Maintenance",
+                                symbol: "dot.radiowaves.left.and.right"
                             )
                         }
                     }
                     NavigationLink {
                         KnownNetworksView()
                     } label: {
-                        Label("Known Networks", systemImage: "wifi")
+                        TesseraeSettingsLabel(
+                            title: "Known Networks", symbol: "wifi",
+                            value: loadedNetworks ? networks.networks.count.formatted() : nil
+                        )
                     }
                     .accessibilityIdentifier("settings-known-networks")
                 }
 
-                Section("Interaction") {
+                if host.cloud == nil { personalDataSection }
+
+                TesseraeSettingsSection("General") {
                     Toggle(isOn: $hapticFeedbackEnabled) {
-                        Label("Haptic Feedback", systemImage: "hand.tap")
+                        TesseraeSettingsLabel(title: "Haptic Feedback", symbol: "hand.tap")
                     }
-                }
-
-                if connectionHost.cloud == nil {
-                    personalDataSection
-                }
-
-                Section("About") {
-                    LabeledContent("App Version", value: appVersion)
-                    Link(destination: URL(string: "https://github.com/charmmmz/tesserae-companion-ios")!) {
-                        Label("Source Code", systemImage: "chevron.left.forwardslash.chevron.right")
+                    .accessibilityIdentifier("settings-haptics")
+                    NavigationLink {
+                        AboutTesseraeView()
+                    } label: {
+                        TesseraeSettingsLabel(
+                            title: "About Tesserae", symbol: "info.circle", value: AboutTesseraeView.version
+                        )
                     }
+                    .accessibilityIdentifier("settings-about")
                 }
             }
-            .scrollContentBackground(.hidden)
-            .frame(maxWidth: 820)
-            .frame(maxWidth: .infinity)
+            .tesseraeSettingsLayout()
             .tesseraeScreenBackground()
             .tesseraeMessageCenter()
+            .task {
+                // Leave the count blank on failure. Known Networks presents the error.
+                do {
+                    try await networks.load(aliases: host.setupNetworkAliases)
+                    loadedNetworks = true
+                } catch {
+                    loadedNetworks = false
+                }
+            }
             .onChange(of: hapticFeedbackEnabled) { _, isEnabled in
                 TesseraeHapticSettings.isEnabled = isEnabled
             }
             .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
+            .navigationDestination(isPresented: $detailsPresented) {
+                if let cloud = host.cloud {
+                    CloudAccountSettings(model: cloud) { serversPresented = true }
+                } else {
+                    ServerDetailsView { serversPresented = true }
+                }
+            }
             .sheet(isPresented: $serversPresented) {
                 OnboardingView(isChoosingServer: true)
             }
@@ -116,81 +93,199 @@ struct SettingsView: View {
                         .labelStyle(.iconOnly)
                 }
             }
-            .alert(
-                "Clear Local Activity?",
-                isPresented: $clearActivityConfirmationPresented
-            ) {
-                Button("Clear Local Activity", role: .destructive) {
-                    Task { await model.clearLocalActivity() }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(
-                    "This clears the Activity list for this Tesserae instance and hides existing server History on this device. Server History remains available in Tesserae."
-                )
-            }
+        }
+    }
+
+    @ViewBuilder
+    private var connection: some View {
+        if let cloud = host.cloud {
+            let account = cloud.snapshot?.account
+            ConnectionSummary(
+                name: account?.tenant.name ?? String(localized: "Cloud Account"),
+                detail: cloud.problem ?? account.map {
+                    let role = String(localized: $0.role == "owner" ? "Owner" : "Member")
+                    return "Tesserae Cloud · \(role)"
+                } ?? String(localized: "Loading Cloud…"),
+                connected: account != nil && cloud.problem == nil,
+                identifier: "cloud-account-settings",
+                showDetails: { detailsPresented = true },
+                choose: { serversPresented = true }
+            )
+        } else if let instance = model.activeInstance {
+            let demo = model.connectionMode == .demo
+            ConnectionSummary(
+                name: demo ? String(localized: "Demo Mode") : instance.name,
+                detail: demo ? String(localized: "Local data")
+                    : "\(String(localized: "Self-Hosted")) · \(model.connectionHealth.displayName)",
+                connected: !demo && model.connectionHealth == .connected,
+                identifier: "local-server-details",
+                showDetails: { detailsPresented = true },
+                choose: { serversPresented = true }
+            )
+        } else {
+            Button("Choose Connection", systemImage: "arrow.triangle.swap") { serversPresented = true }
+                .accessibilityIdentifier("choose-connection")
         }
     }
 
     private var personalDataSection: some View {
-        Section("Data & Privacy") {
+        let remindersState = PersonalDataSyncState.reminders(
+            isSupported: model.supportsRemindersPersonalData, model: reminders
+        )
+        let healthState = PersonalDataSyncState.health(
+            isSupported: model.supportsHealthSummaryPersonalData, model: health
+        )
+        return TesseraeSettingsSection("Data & Privacy") {
             NavigationLink {
                 RemindersBridgeView()
             } label: {
-                LabeledContent {
-                    Text(remindersBridgeModel.settingsSummary(isSupported: model.supportsRemindersPersonalData))
-                        .multilineTextAlignment(.trailing)
-                        .fixedSize(horizontal: false, vertical: true)
-                } label: {
-                    Label("Reminders", systemImage: "checklist")
-                }
+                TesseraeSettingsLabel(
+                    title: "Reminders", symbol: "checklist",
+                    value: reminders.settingsSummary(isSupported: model.supportsRemindersPersonalData),
+                    valueColor: remindersState.tint
+                )
             }
-
+            .accessibilityIdentifier("settings-reminders")
             NavigationLink {
                 HealthBridgeView()
             } label: {
-                LabeledContent {
-                    Text(healthStatus)
-                } label: {
-                    Label("Health", systemImage: "heart.fill")
-                }
+                TesseraeSettingsLabel(
+                    title: "Health", symbol: "heart", value: healthState.settingsLabel, valueColor: healthState.tint
+                )
             }
-
-            Button("Clear Activity on This Device", systemImage: "trash", role: .destructive) {
-                clearActivityConfirmationPresented = true
+            .accessibilityIdentifier("settings-health")
+            NavigationLink {
+                LocalActivitySettings()
+            } label: {
+                TesseraeSettingsLabel(title: "Local Activity", symbol: "clock.arrow.circlepath")
             }
-            .accessibilityIdentifier("clear-local-activity")
+            .accessibilityIdentifier("settings-local-activity")
         }
     }
+}
 
-    private var serverSummaryValue: String {
-        model.connectionMode == .demo
-            ? String(localized: "Local data")
-            : model.connectionHealth.displayName
+private struct ConnectionSummary: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let name: String
+    let detail: String
+    let connected: Bool
+    let identifier: String
+    let showDetails: () -> Void
+    let choose: () -> Void
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            Button(action: showDetails) {
+                HStack(spacing: 12) {
+                    TesseraeBrandMark(size: 48)
+                        .overlay(alignment: .bottomTrailing) {
+                            if connected {
+                                Circle()
+                                    .fill(TesseraeTheme.success)
+                                    .stroke(TesseraeTheme.surface, lineWidth: 2)
+                                    .frame(width: 12, height: 12)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(name).font(.headline)
+                        Text(detail).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.forward")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(.rect)
+            }
+            .accessibilityHint("Show connection details")
+            .accessibilityIdentifier(identifier)
+
+            if typeSize.isAccessibilitySize { Divider() } else { Divider().frame(height: 30) }
+            Button(action: choose) {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.left.arrow.right")
+                    Text("Switch")
+                }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(TesseraeTheme.accent)
+                .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
+            }
+            .accessibilityLabel("Choose Connection")
+            .accessibilityIdentifier("choose-connection")
+        }
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: false, vertical: true)
+        .tesseraeCard()
+    }
+}
+
+private struct AboutTesseraeView: View {
+    static var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
     }
 
-    private func serverSummaryTitle(instanceName: String) -> String {
-        model.connectionMode == .demo
-            ? String(localized: "Demo Mode")
-            : instanceName
+    var body: some View {
+        Form {
+            TesseraeSettingsSection {
+                TesseraeSettingsIdentity(
+                    title: "Tesserae Companion", subtitle: String(localized: "Official Tesserae iOS app")
+                )
+            }
+            TesseraeSettingsSection {
+                let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+                LabeledContent("App Version", value: build.isEmpty ? Self.version : "\(Self.version) (\(build))")
+                TesseraeSettingsWebLink(
+                    title: "Source Code", symbol: "chevron.left.forwardslash.chevron.right",
+                    destination: URL(string: "https://github.com/charmmmz/tesserae-companion-ios")!
+                )
+            }
+        }
+        .tesseraeSettingsLayout()
+        .tesseraeScreenBackground()
+        .navigationTitle("About Tesserae")
+        .navigationBarTitleDisplayMode(.inline)
     }
+}
 
-    private var healthStatus: String {
-        PersonalDataSyncState.health(
-            isSupported: model.supportsHealthSummaryPersonalData,
-            model: healthBridgeModel
-        ).settingsLabel
-    }
+private struct LocalActivitySettings: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirming = false
 
-    private var appVersion: String {
-        let version = Bundle.main.object(
-            forInfoDictionaryKey: "CFBundleShortVersionString"
-        ) as? String ?? "—"
-        let build = Bundle.main.object(
-            forInfoDictionaryKey: "CFBundleVersion"
-        ) as? String ?? ""
-
-        return build.isEmpty ? version : "\(version) (\(build))"
+    var body: some View {
+        Form {
+            TesseraeSettingsSection {
+                Button("Clear Activity on This Device", systemImage: "trash", role: .destructive) {
+                    confirming = true
+                }
+                .disabled(model.isClearingLocalActivity || model.activeInstance == nil)
+                .accessibilityIdentifier("clear-local-activity")
+            } header: {
+                if let instance = model.activeInstance { Text(instance.name) }
+            }
+        }
+        .tesseraeSettingsLayout()
+        .tesseraeScreenBackground()
+        .navigationTitle("Local Activity")
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("Clear Local Activity?", isPresented: $confirming) {
+            Button("Clear Local Activity", role: .destructive) {
+                Task {
+                    if await model.clearLocalActivity() { dismiss() }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Clears local activity for this connection. Server history is hidden here and kept on the server.")
+        }
     }
 }
 
@@ -214,49 +309,56 @@ private struct ServerDetailsView: View {
     @Environment(ConnectionHost.self) private var connectionHost
     @State private var confirmsUnpair = false
     @State private var unpairingSession: CompanionConnectionSession?
+    let onChooseConnection: () -> Void
 
     var body: some View {
         Form {
             if let instance = model.activeInstance {
-                Section("Connection") {
-                    LabeledContent("Name", value: instance.name)
-                    LabeledContent("Status", value: statusValue)
-                    LabeledContent("Server", value: instance.baseURL.absoluteString)
-                    LabeledContent(
-                        "Tesserae Version",
-                        value: model.capabilities?.serverVersion
-                            ?? instance.serverVersion
+                TesseraeSettingsSection {
+                    TesseraeSettingsIdentity(title: instance.name, subtitle: instance.baseURL.absoluteString)
+                }
+                TesseraeSettingsSection("Connection") {
+                    TesseraeSettingsLabel(
+                        title: "Status", symbol: model.connectionHealth == .connected
+                            ? "checkmark.circle" : "antenna.radiowaves.left.and.right.slash",
+                        value: statusValue,
+                        valueColor: model.connectionHealth == .connected ? TesseraeTheme.success : .secondary
                     )
-                    if let capabilities = model.capabilities {
-                        LabeledContent(
-                            "Companion API",
-                            value: "v\(capabilities.api.version)"
+                    Button("Choose Connection", systemImage: "arrow.left.arrow.right", action: onChooseConnection)
+                        .disabled(connectionHost.isSwitching)
+                    if model.connectionMode == .live {
+                        TesseraeSettingsWebLink(
+                            title: "Open Tesserae Web", symbol: "safari",
+                            destination: URL(string: instance.webURL) ?? instance.baseURL
                         )
                     }
                 }
 
-                if model.connectionMode == .live {
-                    Section {
-                        Link(destination: URL(string: instance.webURL) ?? instance.baseURL) {
-                            Label("Open Tesserae Web", systemImage: "safari")
-                        }
+                TesseraeSettingsSection("Server Information") {
+                    LabeledContent("Tesserae Version", value: model.capabilities?.serverVersion ?? instance.serverVersion)
+                    if let capabilities = model.capabilities {
+                        LabeledContent("Companion API", value: "v\(capabilities.api.version)")
                     }
                 }
 
-                Section {
-                    if model.connectionMode == .demo {
+                if model.connectionMode == .demo {
+                    TesseraeSettingsSection {
                         Button("Exit Demo", systemImage: "link.badge.minus", role: .destructive) {
                             if let session = model.connectionSession { signOut(session) }
                         }
-                    } else {
+                    }
+                    .disabled(actionsDisabled)
+                } else {
+                    TesseraeSettingsSection {
                         if model.activeConnectionFence != nil {
-                            Button("Disconnect", systemImage: "link.badge.minus") {
+                            Button("Disconnect", systemImage: "xmark") {
                                 guard let session = model.connectionSession else { return }
                                 Task {
                                     await connectionHost.disconnectLocal(expected: session)
                                     if model.activeInstance == nil { dismiss() }
                                 }
                             }
+                            .accessibilityHint("Keep this pairing so you can reconnect later.")
                             .accessibilityIdentifier("disconnect-local-server")
                         }
                         Button("Unpair", systemImage: "link.badge.minus", role: .destructive) {
@@ -266,11 +368,11 @@ private struct ServerDetailsView: View {
                         }
                         .accessibilityIdentifier("unpair-local-server")
                     }
+                    .disabled(actionsDisabled)
                 }
-                .disabled(connectionHost.isSwitching || model.connectionSession == nil)
             }
         }
-        .scrollContentBackground(.hidden)
+        .tesseraeSettingsLayout()
         .tesseraeScreenBackground()
         .navigationTitle("Server Details")
         .navigationBarTitleDisplayMode(.inline)
@@ -278,8 +380,12 @@ private struct ServerDetailsView: View {
             Button("Cancel", role: .cancel) { }
             Button("Unpair", role: .destructive) { signOut(session) }
         } message: { _ in
-            Text("This device will need a new pairing code to connect to this server again.")
+            Text("You’ll need a new pairing code to connect again.")
         }
+    }
+
+    private var actionsDisabled: Bool {
+        connectionHost.isSwitching || model.connectionSession == nil
     }
 
     private func signOut(_ session: CompanionConnectionSession) {

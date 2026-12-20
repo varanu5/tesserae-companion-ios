@@ -24,6 +24,7 @@ struct OnboardingView: View {
     @State private var manualSetupPresented = false
     @State private var manualServerAddress: String?
     @State private var savedConnectionsPresented = false
+    @State private var addingConnection = false
     @State private var availableSavedConnectionIDs: Set<ConnectionID> = []
 
     init(isChoosingServer: Bool = false) {
@@ -45,8 +46,21 @@ struct OnboardingView: View {
 
     var body: some View {
         NavigationStack {
-            GeometryReader { viewport in
-                connectionContent(viewport)
+            Group {
+                if showsSwitcher {
+                    switcher
+                } else {
+                    GeometryReader { viewport in
+                        connectionContent(viewport)
+                    }
+                }
+            }
+            .navigationDestination(isPresented: $addingConnection) {
+                connectionOptions(horizontalPadding: 24)
+                    .tesseraeScreenBackground()
+                    .navigationTitle("Add Connection")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .navigationBarBackButtonHidden(connectionHost.isSigningIn)
             }
             .tesseraeMessageCenter()
             .tesseraeScreenBackground(emphasizeGrid: !isChoosingServer)
@@ -103,8 +117,13 @@ struct OnboardingView: View {
         .interactiveDismissDisabled(isChoosingServer && connectionHost.isSigningIn)
     }
 
+    private var showsSwitcher: Bool {
+        isChoosingServer && currentConnectionID != nil && !needsCloudConnection
+    }
+
     private var shouldShowServerDiscovery: Bool {
-        connectionType == .selfHosted && welcomeStep == nil && !connectionHost.isSigningIn
+        (!showsSwitcher || addingConnection) && connectionType == .selfHosted
+            && welcomeStep == nil && !connectionHost.isSigningIn
     }
 
     private var navigationTitle: Text {
@@ -196,7 +215,7 @@ struct OnboardingView: View {
                             selfHostedConnection
                                 .transition(.opacity)
                         }
-                        if !isSigningIn && !availableSavedConnections(for: connectionType).isEmpty {
+                        if !showsSwitcher && !isSigningIn && !availableSavedConnections(for: connectionType).isEmpty {
                             Button(savedConnectionsTitle) { savedConnectionsPresented = true }
                                 .buttonStyle(ConnectionOptionButtonStyle(option: .savedConnections))
                                 .disabled(connectionHost.isSwitching)
@@ -248,102 +267,131 @@ struct OnboardingView: View {
         }
     }
 
-    private var savedConnections: some View {
+    private var switcher: some View {
+        List {
+            if !availableSavedConnections(for: .selfHosted).isEmpty {
+                TesseraeSettingsSection("Saved Servers") { savedRows(for: .selfHosted) }
+            }
+            if !availableSavedConnections(for: .cloud).isEmpty {
+                TesseraeSettingsSection("Saved Workspaces") { savedRows(for: .cloud) }
+            }
+            TesseraeSettingsSection {
+                Button {
+                    addingConnection = true
+                } label: {
+                    TesseraeSettingsLabel(title: "Add Connection", symbol: "plus")
+                }
+                .accessibilityIdentifier("add-connection")
+                .disabled(connectionHost.pendingSwitch != nil || connectionHost.isSwitching || connectionHost.isSigningIn)
+                if let error = connectionHost.loginError {
+                    ConnectionLoginErrorMessage(message: error)
+                }
+            }
+        }
+        .tesseraeSettingsLayout()
+    }
+
+    private func savedRows(for type: ConnectionType) -> some View {
         let pending = connectionHost.pendingSwitch
         let checkedID = pending == nil ? currentConnectionID : pending?.from
         let busy = pending != nil || connectionHost.isSwitching || connectionHost.loginPhase == .committing
-        return List {
-            ForEach(availableSavedConnections(for: connectionType)) { connection in
-                let switching = connection.id == pending?.to
-                let failed = connection.id == connectionHost.failedSwitchID
-                let isCurrent = !failed && connection.id == checkedID
-                let status: Text = if switching {
-                    Text("Switching…")
-                } else if failed {
-                    Text("Couldn’t switch. Tap to retry.")
-                } else {
-                    isCurrent ? Text("Current Connection") : Text("")
+        return ForEach(availableSavedConnections(for: type)) { connection in
+            let switching = connection.id == pending?.to
+            let failed = connection.id == connectionHost.failedSwitchID
+            let isCurrent = !failed && connection.id == checkedID
+            let status: Text = if switching {
+                Text("Switching…")
+            } else if failed {
+                Text("Couldn’t switch. Tap to retry.")
+            } else {
+                isCurrent ? Text("Current Connection") : Text("")
+            }
+            Button {
+                if isCurrent {
+                    if isChoosingServer { closeChooser() }
+                    return
                 }
-                Button {
-                    if isCurrent {
-                        if isChoosingServer { closeChooser() }
-                        return
+                Task {
+                    guard connectionHost.pendingSwitch == nil else { return }
+                    await connectionHost.select(connection.id)
+                }
+            } label: {
+                let layout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                    : AnyLayout(HStackLayout(spacing: 12))
+                layout {
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Image(systemName: connection.localInstance == nil ? "cloud" : "server.rack")
+                            .foregroundStyle(TesseraeTheme.accent)
+                            .accessibilityHidden(true)
                     }
-                    Task {
-                        guard connectionHost.pendingSwitch == nil else { return }
-                        await connectionHost.select(connection.id)
-                    }
-                } label: {
-                    let layout = dynamicTypeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                        : AnyLayout(HStackLayout(spacing: 12))
-                    layout {
-                        if !dynamicTypeSize.isAccessibilitySize {
-                            Image(systemName: connection.localInstance == nil ? "cloud" : "server.rack")
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(connection.name)
+                            .font(.body.weight(.semibold))
+                        Text(connectionAddress(connection.identity))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        if switching && dynamicTypeSize.isAccessibilitySize {
+                            HStack(spacing: 6) {
+                                ProgressView().controlSize(.small)
+                                status
+                            }
+                            .font(.footnote)
+                            .accessibilityHidden(true)
+                        } else if failed {
+                            Label { status } icon: { Image(systemName: "exclamationmark.circle") }
+                                .font(.footnote)
+                                .foregroundStyle(TesseraeTheme.danger)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityHidden(true)
+                        } else if isCurrent && dynamicTypeSize.isAccessibilitySize {
+                            Label { status } icon: { Image(systemName: "checkmark") }
+                                .font(.footnote)
                                 .foregroundStyle(TesseraeTheme.accent)
                                 .accessibilityHidden(true)
                         }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(connection.name)
-                                .font(.body.weight(.semibold))
-                            Text(connectionAddress(connection.identity))
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                            if switching && dynamicTypeSize.isAccessibilitySize {
-                                HStack(spacing: 6) {
-                                    ProgressView().controlSize(.small)
-                                    status
-                                }
-                                .font(.footnote)
+                    }
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Spacer(minLength: 8)
+                        if switching {
+                            ProgressView().controlSize(.small)
                                 .accessibilityHidden(true)
-                            } else if failed {
-                                Label { status } icon: { Image(systemName: "exclamationmark.circle") }
-                                    .font(.footnote)
-                                    .foregroundStyle(TesseraeTheme.danger)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .accessibilityHidden(true)
-                            } else if isCurrent && dynamicTypeSize.isAccessibilitySize {
-                                Label { status } icon: { Image(systemName: "checkmark") }
-                                    .font(.footnote)
-                                    .foregroundStyle(TesseraeTheme.accent)
-                                    .accessibilityHidden(true)
-                            }
-                        }
-                        if !dynamicTypeSize.isAccessibilitySize {
-                            Spacer(minLength: 8)
-                            if switching {
-                                ProgressView().controlSize(.small)
-                                    .accessibilityHidden(true)
-                            } else if isCurrent {
-                                Image(systemName: "checkmark")
-                                    .fontWeight(.semibold)
-                                    .foregroundStyle(TesseraeTheme.accent)
-                                    .accessibilityHidden(true)
-                            }
+                        } else if isCurrent {
+                            Image(systemName: "checkmark")
+                                .fontWeight(.semibold)
+                                .foregroundStyle(TesseraeTheme.accent)
+                                .accessibilityHidden(true)
                         }
                     }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .disabled(busy)
-                .accessibilityValue(status)
-                .accessibilityAddTraits(isCurrent ? .isSelected : [])
-                .accessibilityIdentifier("saved-connection-\(connection.id.rawValue)")
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            if let error = connectionHost.loginError {
-                ConnectionLoginErrorMessage(message: error)
-                    .listRowBackground(Color.clear)
+            .buttonStyle(.plain)
+            .disabled(busy)
+            .accessibilityValue(status)
+            .accessibilityAddTraits(isCurrent ? .isSelected : [])
+            .accessibilityIdentifier("saved-connection-\(connection.id.rawValue)")
+        }
+        .onChange(of: connectionHost.failedSwitchID) { _, failedID in
+            guard let failedID, availableSavedConnections(for: type).contains(where: { $0.id == failedID }) else { return }
+            AccessibilityNotification.Announcement(String(localized: "Couldn’t switch. Tap to retry.")).post()
+        }
+    }
+
+    private var savedConnections: some View {
+        List {
+            TesseraeSettingsSection {
+                savedRows(for: connectionType)
+                if let error = connectionHost.loginError {
+                    ConnectionLoginErrorMessage(message: error)
+                }
             }
         }
-        .scrollContentBackground(.hidden)
+        .tesseraeSettingsLayout()
         .tesseraeScreenBackground()
         .navigationTitle(savedConnectionsTitle)
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: connectionHost.failedSwitchID) { _, failedID in
-            guard let failedID, availableSavedConnections(for: connectionType).contains(where: { $0.id == failedID }) else { return }
-            AccessibilityNotification.Announcement(String(localized: "Couldn’t switch. Tap to retry.")).post()
-        }
     }
 
     private var minimumNearbyServerRowHeight: CGFloat { max(44, nearbyServerRowHeight) }

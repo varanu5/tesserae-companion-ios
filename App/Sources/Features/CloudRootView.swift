@@ -190,7 +190,7 @@ struct CloudAccountSettings: View {
     var body: some View {
         Form {
             if let problem = model.problem {
-                Section {
+                TesseraeSettingsSection {
                     Label(problem, systemImage: "exclamationmark.triangle")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -207,35 +207,43 @@ struct CloudAccountSettings: View {
             }
 
             if let account = model.snapshot?.account {
-                Section("Account") {
-                    LabeledContent("Email", value: account.user.email)
-                        .accessibilityIdentifier("cloud-account-email")
-                    LabeledContent("Workspace", value: account.tenant.name)
-                        .accessibilityIdentifier("cloud-account-workspace")
-                    LabeledContent("Role", value: String(localized: account.role == "owner" ? "Owner" : "Member"))
-                    if let context = appleLinkContext { appleLinkRows(context) }
+                TesseraeSettingsSection {
+                    TesseraeSettingsIdentity(
+                        title: account.tenant.name, subtitle: account.user.email,
+                        titleID: "cloud-account-workspace", subtitleID: "cloud-account-email"
+                    )
                 }
 
-                Section {
+                TesseraeSettingsSection("Workspace") {
+                    LabeledContent("Role", value: String(localized: account.role == "owner" ? "Owner" : "Member"))
+                    if let context = appleLinkContext { appleLinkRows(context) }
                     NavigationLink {
                         CloudUsageSettings(model: model)
                     } label: {
-                        Label("Cloud Usage & Features", systemImage: "chart.bar")
-                    }
-                    Link(destination: accountWebURL) {
-                        Label("Cloud Settings in Browser", systemImage: "safari")
-                    }
-                    Link(destination: AppConfiguration.cloudSetupURL(issuer: model.client.issuer)) {
-                        Label("Set Up in Cloud", systemImage: "display")
+                        TesseraeSettingsLabel(title: "Cloud Usage & Features", symbol: "chart.bar")
                     }
                 }
+
+                TesseraeSettingsSection("Manage") {
+                    if !model.needsSignIn && !model.isRestricted {
+                        Button("Choose Connection", systemImage: "arrow.left.arrow.right", action: onChooseConnection)
+                            .disabled(host.isSwitching || host.isSigningIn)
+                    }
+                    TesseraeSettingsWebLink(
+                        title: "Cloud Settings in Browser", symbol: "safari", destination: accountWebURL
+                    )
+                    TesseraeSettingsWebLink(
+                        title: "Set Up in Cloud", symbol: "display",
+                        destination: AppConfiguration.cloudSetupURL(issuer: model.client.issuer)
+                    )
+                }
             } else if model.problem == nil {
-                Section {
+                TesseraeSettingsSection {
                     ProgressView("Loading Cloud…")
                 }
             }
 
-            Section {
+            TesseraeSettingsSection {
                 Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
                     guard host.cloud === model, let context = host.cloudPresentationContext else { return }
                     signOutContext = context
@@ -245,9 +253,7 @@ struct CloudAccountSettings: View {
                 .disabled(signingOut || host.isSwitching || host.isSigningIn)
             }
         }
-        .scrollContentBackground(.hidden)
-        .frame(maxWidth: 820)
-        .frame(maxWidth: .infinity)
+        .tesseraeSettingsLayout()
         .tesseraeScreenBackground()
         .navigationTitle("Cloud Account")
         .navigationBarTitleDisplayMode(.inline)
@@ -353,7 +359,7 @@ private struct CloudUsageSettings: View {
     var body: some View {
         Form {
             if model.isLoading || model.problem != nil || model.fetchedAt != nil {
-                Section {
+                TesseraeSettingsSection {
                     if model.isLoading {
                         ProgressView("Updating Usage…")
                     } else if let problem = model.problem {
@@ -369,13 +375,13 @@ private struct CloudUsageSettings: View {
                 }
             }
             if let account = model.snapshot?.account {
-                Section("Workspace Usage") {
+                TesseraeSettingsSection("Workspace Usage") {
                     quotaRow("Displays", used: Double(account.usage.devices), limit: "devices", in: account)
                     quotaRow("Dashboards", used: Double(account.usage.pages), limit: "pages", in: account)
                     quotaRow("Storage", used: account.usage.storageBytes / 1_048_576, limit: "storage_mb", in: account,
                              unit: .mebibytes)
                 }
-                Section {
+                TesseraeSettingsSection {
                     quotaRow("Renders Toward Limit", used: Double(account.usage.rendersChargedToday),
                              limit: "renders_per_day", in: account)
                     quotaRow("MCP Calls", used: Double(account.usage.mcpCallsToday), limit: "mcp_calls_per_day", in: account)
@@ -389,13 +395,13 @@ private struct CloudUsageSettings: View {
                         Text("Daily Usage")
                     }
                 } footer: {
-                    Text("Daily limits reset at midnight UTC. Total renders also include automatic display renders.")
+                    Text("Resets at 00:00 UTC. Totals include automatic renders.")
                 }
 
                 let limits = account.limits.keys.sorted().filter { CloudSettingsLabels.limit($0) != nil }
                 let features = account.features.keys.sorted().filter { CloudSettingsLabels.feature($0) != nil }
                 if !limits.isEmpty {
-                    Section {
+                    TesseraeSettingsSection {
                         DisclosureGroup("Limits") {
                             ForEach(limits, id: \.self) { key in
                                 if let title = CloudSettingsLabels.limit(key) {
@@ -408,7 +414,7 @@ private struct CloudUsageSettings: View {
                     }
                 }
                 if !features.isEmpty {
-                    Section {
+                    TesseraeSettingsSection {
                         DisclosureGroup("Features") {
                             ForEach(features, id: \.self) { key in
                                 if let title = CloudSettingsLabels.feature(key) {
@@ -421,9 +427,7 @@ private struct CloudUsageSettings: View {
                 }
             }
         }
-        .scrollContentBackground(.hidden)
-        .frame(maxWidth: 820)
-        .frame(maxWidth: .infinity)
+        .tesseraeSettingsLayout()
         .tesseraeScreenBackground()
         .navigationTitle("Cloud Usage & Features")
         .navigationBarTitleDisplayMode(.inline)
@@ -481,11 +485,18 @@ private struct CloudUsageSettings: View {
             value = used
             spokenValue = String(localized: "\(used) used")
         }
-        return LabeledContent {
-            Text(value).monospacedDigit()
-                .accessibilityLabel(spokenValue)
-        } label: {
-            Text(title)
+        return VStack(alignment: .leading, spacing: 9) {
+            LabeledContent {
+                Text(value).monospacedDigit()
+                    .accessibilityLabel(spokenValue)
+            } label: {
+                Text(title)
+            }
+            if case .some(.some(let limit)) = account.limits[key], limit > 0 {
+                ProgressView(value: min(max(amount / limit, 0), 1))
+                    .tint(TesseraeTheme.info)
+                    .accessibilityHidden(true)
+            }
         }
         .accessibilityIdentifier("cloud-usage-\(key)")
     }

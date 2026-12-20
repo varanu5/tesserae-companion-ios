@@ -290,6 +290,7 @@ final class CloudBrowsingUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["cloud-setup-link"].exists)
         capture(app, "cloud-empty-tenant")
         chooseConnection(app)
+        app.buttons["add-connection"].tap()
         authorize(app)
         let missing = app.buttons["cloud-device-a2_no_preview"]
         XCTAssertTrue(missing.waitForExistence(timeout: 15)); missing.tap()
@@ -313,6 +314,7 @@ final class CloudBrowsingUITests: XCTestCase {
         let app = launch(); authorize(app)
         XCTAssertTrue(app.buttons["cloud-device-a2_shared"].waitForExistence(timeout: 15))
         chooseConnection(app)
+        app.buttons["add-connection"].tap()
         try await selectBrowserAccount("owner_b")
         authorize(app, tenant: "Studio B (owner)")
         let current = app.descendants(matching: .any)["cloud-current-tenant"].firstMatch
@@ -325,7 +327,6 @@ final class CloudBrowsingUITests: XCTestCase {
         XCTAssertTrue(app.images["cloud-preview-image"].waitForExistence(timeout: 10))
         capture(app, "cloud-account-b-frame")
         chooseConnection(app)
-        openSavedConnections(app, titled: "Saved Workspaces")
         let savedA = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'saved-connection-' AND label CONTAINS 'Studio A'")).firstMatch
         XCTAssertTrue(savedA.waitForExistence(timeout: 5)); reveal(savedA, app: app); savedA.tap()
         let returned = app.buttons["cloud-device-a2_shared"]
@@ -400,19 +401,16 @@ final class CloudBrowsingUITests: XCTestCase {
         connectManual(app)
         capture(app, "a2-local-before-cloud")
         chooseConnection(app)
+        app.buttons["add-connection"].tap()
         authorize(app)
         XCTAssertTrue(app.buttons["cloud-device-a2_shared"].waitForExistence(timeout: 15))
         let home = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'saved-connection-' AND label CONTAINS 'Home'")).firstMatch
         let cloud = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'saved-connection-' AND label CONTAINS 'Studio A'")).firstMatch
         chooseConnection(app)
-        openSavedConnections(app, titled: "Saved Workspaces")
         XCTAssertTrue(cloud.waitForExistence(timeout: 5))
-        XCTAssertFalse(home.exists)
-
-        app.navigationBars["Saved Workspaces"].buttons.firstMatch.tap()
-        showSelfHosted(app)
-        openSavedConnections(app, titled: "Saved Servers")
-        XCTAssertFalse(cloud.exists)
+        XCTAssertTrue(cloud.isSelected)
+        XCTAssertTrue(app.staticTexts["Saved Servers"].exists)
+        XCTAssertTrue(app.staticTexts["Saved Workspaces"].exists)
         XCTAssertTrue(home.waitForExistence(timeout: 5)); reveal(home, app: app); home.tap()
         XCTAssertTrue(app.buttons["display-card-picpak-kitchen"].waitForExistence(timeout: 20))
         XCTAssertFalse(app.textFields["Pairing code"].exists)
@@ -420,8 +418,8 @@ final class CloudBrowsingUITests: XCTestCase {
         capture(app, "a2-saved-local-restored")
 
         chooseConnection(app)
-        showCloud(app)
-        openSavedConnections(app, titled: "Saved Workspaces")
+        XCTAssertTrue(home.waitForExistence(timeout: 5))
+        XCTAssertTrue(home.isSelected)
         XCTAssertTrue(cloud.waitForExistence(timeout: 5)); reveal(cloud, app: app); cloud.tap()
         XCTAssertTrue(app.buttons["cloud-device-a2_shared"].waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons["Allow"].exists)
@@ -434,6 +432,7 @@ final class CloudBrowsingUITests: XCTestCase {
         XCTAssertTrue(display.waitForExistence(timeout: 15))
 
         chooseConnection(app)
+        app.buttons["add-connection"].tap()
         try await selectBrowserAccount("owner_b")
         authorize(app, tenant: "Studio B (owner)")
         let studioB = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -448,10 +447,8 @@ final class CloudBrowsingUITests: XCTestCase {
             format: "identifier BEGINSWITH 'saved-connection-' AND label CONTAINS 'Studio B'"
         )).firstMatch
         chooseConnection(app)
-        openSavedConnections(app, titled: "Saved Workspaces")
-        XCTAssertTrue(savedA.exists)
-        XCTAssertTrue(savedB.exists)
-        app.navigationBars["Saved Workspaces"].buttons.firstMatch.tap()
+        XCTAssertTrue(savedA.waitForExistence(timeout: 5))
+        XCTAssertTrue(savedB.isSelected)
         app.navigationBars.buttons["Cancel"].tap()
 
         app.buttons["cloud-account-settings"].tap()
@@ -488,10 +485,10 @@ final class CloudBrowsingUITests: XCTestCase {
         }
 
         chooseConnection(app)
-        verifySavedButton()
-        capture(app, "self-hosted-chooser-saved-button")
-        openSavedConnections(app, titled: "Saved Servers")
         XCTAssertTrue(home.waitForExistence(timeout: 5))
+        XCTAssertTrue(home.isSelected)
+        XCTAssertTrue(app.buttons["add-connection"].exists)
+        capture(app, "self-hosted-chooser-saved-server")
         home.tap()
         let done = app.navigationBars["Settings"].buttons["Done"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
@@ -887,11 +884,9 @@ final class CloudBrowsingUITests: XCTestCase {
         app.buttons["choose-connection"].tap()
         XCTAssertTrue(app.navigationBars["Tesserae Connections"].waitForExistence(timeout: 5))
         let saved = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'saved-connection-'"))
-        XCTAssertFalse(saved.firstMatch.exists)
+        XCTAssertTrue(saved.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["add-connection"].exists)
         capture(app, "review-cloud-connections")
-        openSavedConnections(app, titled: "Saved Workspaces")
-        XCTAssertTrue(saved.firstMatch.exists)
-        app.navigationBars["Saved Workspaces"].buttons.firstMatch.tap()
         app.navigationBars.buttons["Cancel"].tap()
         account.tap()
         reveal(signOut, app: app)
