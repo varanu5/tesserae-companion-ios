@@ -294,11 +294,16 @@ final class TesseraeCompanionUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(chooser.frame.height, 44)
         XCTAssertFalse(app.buttons["clear-local-activity"].exists)
         readabilityAttachment(app, "Settings paper overview")
+        app.navigationBars["Settings"].swipeDown()
+        XCTAssertTrue(details.isHittable)
         details.tap()
-        XCTAssertTrue(app.navigationBars["Server Details"].waitForExistence(timeout: 5))
+        let bar = app.navigationBars["Server Details"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        bar.swipeDown()
+        XCTAssertTrue(bar.exists)
         XCTAssertTrue(app.buttons["unpair-local-server"].exists)
         readabilityAttachment(app, "Settings server details")
-        app.navigationBars["Server Details"].buttons.firstMatch.tap()
+        bar.buttons.firstMatch.tap()
 
         for (id, title) in [("settings-reminders", "Reminders"), ("settings-health", "Health"),
                             ("settings-local-activity", "Local Activity"), ("settings-about", "About Tesserae")] {

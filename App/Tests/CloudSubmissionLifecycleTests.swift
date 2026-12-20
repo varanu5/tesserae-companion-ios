@@ -150,6 +150,22 @@ private actor SubmissionLifecycleHTTP: TesseraeHTTPTransporting {
         #expect(try fixture.runtime.registry.selectedID() == nil)
         #expect(try await fixture.runtime.stateStore.load() == nil)
     }
+    @Test func dismissingAnOldPresenterKeepsTheNewDestination() {
+        let presentation = CompanionPresentation()
+        let settings = presentation.isPresented(.settings)
+        let send = presentation.isPresented(.send)
+        send.wrappedValue = true
+        settings.wrappedValue = true
+        send.wrappedValue = false
+        #expect(settings.wrappedValue)
+        #expect(!send.wrappedValue)
+        presentation.sheet = .uploads
+        settings.wrappedValue = false
+        #expect(presentation.sheet == .uploads)
+        presentation.isPresented(.uploads).wrappedValue = false
+        #expect(presentation.sheet == nil)
+    }
+
     @Test func oldAcceptedContinuationCannotPresentIntoNewAccount() async throws {
         let fixture = try await fixture()
         let oldContext = try #require(fixture.host.cloudPresentationContext)

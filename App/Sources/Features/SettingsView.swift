@@ -61,6 +61,7 @@ struct SettingsView: View {
                 }
             }
             .tesseraeSettingsLayout()
+            .scrollBounceBehavior(.basedOnSize, axes: .vertical)
             .tesseraeScreenBackground()
             .tesseraeMessageCenter()
             .task {
@@ -94,6 +95,7 @@ struct SettingsView: View {
                 }
             }
         }
+        .interactiveDismissDisabled()
     }
 
     @ViewBuilder
@@ -373,6 +375,7 @@ private struct ServerDetailsView: View {
             }
         }
         .tesseraeSettingsLayout()
+        .scrollBounceBehavior(.basedOnSize, axes: .vertical)
         .tesseraeScreenBackground()
         .navigationTitle("Server Details")
         .navigationBarTitleDisplayMode(.inline)

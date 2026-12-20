@@ -3,14 +3,24 @@ import SwiftUI
 @MainActor
 @Observable
 final class CompanionPresentation {
-    enum Sheet: String, Identifiable {
+    enum Sheet {
         case settings, send, uploads
-        var id: String { rawValue }
     }
 
     var sheet: Sheet?
     var isSendComposerPresented = false
     let sendSubmission = SendSubmissionSession()
+
+    // A dismissal from one presenter must not clear a newer destination.
+    func isPresented(_ destination: Sheet) -> Binding<Bool> {
+        Binding(
+            get: { self.sheet == destination },
+            set: { presented in
+                if presented { self.sheet = destination }
+                else if self.sheet == destination { self.sheet = nil }
+            }
+        )
+    }
 }
 
 struct TesseraeSettingsToolbarButton: View {
@@ -70,18 +80,13 @@ struct MainTabView: View {
     @Environment(CompanionPresentation.self) private var presentation
 
     var body: some View {
-        @Bindable var presentation = presentation
         tabs
             .tesseraeTabSendChrome(isEnabled: selection != .dashboards || dashboardRoute == nil)
-            .sheet(item: $presentation.sheet) { sheet in
-                switch sheet {
-                case .settings:
-                    SettingsView()
-                case .send:
-                    SendComposerSheet { presentation.sheet = nil }
-                case .uploads:
-                    GalleryUploadDetailView()
-                }
+            .sheet(isPresented: presentation.isPresented(.send)) {
+                SendComposerSheet { presentation.sheet = nil }
+            }
+            .sheet(isPresented: presentation.isPresented(.uploads)) {
+                GalleryUploadDetailView()
             }
             .onChange(of: presentation.sendSubmission.activityRequest?.id) { _, id in
                 if id != nil { selection = .activity }

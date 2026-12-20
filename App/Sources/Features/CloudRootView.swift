@@ -19,7 +19,6 @@ struct CloudRootView: View {
     }
 
     var body: some View {
-        @Bindable var presentation = presentation
         TabView(selection: $tab) {
             CloudResourceList(model: model, isDevice: true, dashboardRoute: .constant(nil), isActive: tab == .displays && presentation.sheet == nil,
                 showResult: showActivity, onDashboardAccepted: sendAccepted)
@@ -37,25 +36,21 @@ struct CloudRootView: View {
                 .tag(Tab.activity)
         }
         .tesseraeTabSendChrome(isEnabled: canSend && !showingDashboardPush)
-        .sheet(item: $presentation.sheet) { sheet in
-            switch sheet {
-            case .settings:
-                SettingsView()
-            case .send:
-                if let context {
-                    CloudSendSheet(model: model, context: context, mode: .compose { draft in
-                        sendPhoto(draft, context: context)
-                    })
-                }
-            case .uploads:
-                EmptyView()
+        .sheet(isPresented: presentation.isPresented(.send)) {
+            if let context {
+                CloudSendSheet(model: model, context: context, mode: .compose { draft in
+                    sendPhoto(draft, context: context)
+                })
             }
         }
         .onChange(of: model.needsSignIn || model.isRestricted) { _, _ in
             Task { await host.cloudReadAccessChanged() }
         }
         .onChange(of: context) { _, _ in resetActivityPresentation() }
-        .onDisappear(perform: resetActivityPresentation)
+        .onDisappear {
+            // Full-screen Settings temporarily covers the same workspace.
+            if presentation.sheet != .settings || host.cloud !== model { resetActivityPresentation() }
+        }
         .task { if model.snapshot == nil { await model.refresh() } }
     }
 

@@ -118,6 +118,9 @@ struct RootView: View {
                 }
             }
         }
+        .fullScreenCover(isPresented: presentation.isPresented(.settings)) {
+            SettingsView()
+        }
         .environment(presentation)
         .onChange(of: model.activeStorageID, initial: true) { _, id in
             if let instance = model.activeInstance, let legacy = model.legacyBinding(for: instance), let id {
