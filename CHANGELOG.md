@@ -52,6 +52,9 @@ capabilities.
   Reminders settings show the current selection count alongside sync status.
 - Settings now separates connection details from switching. Saved servers and
   Cloud workspaces appear together, with a checkmark on the current connection.
+- Settings opens full screen and stays open when you swipe down. Server
+  Details groups Disconnect and Unpair in matching rows. Disconnect keeps
+  the pairing, and Unpair still asks for confirmation.
 - Configuration pages use lighter section headings and the shared paper
   background. Lineups show Dashboard thumbnails and cycle duration, and
   Offline Albums preview the selected photo order.

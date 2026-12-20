@@ -487,9 +487,16 @@ The iPhone app uses four top-level areas:
 4. **Activity** — immediate Companion Job progress plus canonical server
    History and resend when supported.
 
-Settings opens from the root toolbar. Tap the current connection for server
-or Cloud account details. Switch opens saved servers and workspaces with a
-checkmark on the active connection and an option to add another.
+Settings opens full screen from the root toolbar. Use Done to close it and
+Back to return from a detail page. A downward drag leaves Settings open.
+Settings and Server Details scroll only when their content needs more room.
+Tap the current connection for server or Cloud account details. Switch opens
+saved servers and workspaces with a checkmark on the active connection and
+an option to add another.
+
+In Server Details, place Disconnect above Unpair under one divider. Align
+the icons and labels in two columns and use the same accent for both rows.
+Disconnect keeps the pairing. Confirm Unpair before removing it.
 
 Displays groups nearby setup, maintenance and known networks. For local
 connections, Data & Privacy shows Reminders, Health and local Activity.
